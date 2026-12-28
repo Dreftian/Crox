@@ -10,6 +10,7 @@ pub mod queue;
 pub mod pro;
 pub mod settings;
 pub mod sidebar;
+pub mod splash;
 pub mod topbar;
 
 use std::sync::Arc;

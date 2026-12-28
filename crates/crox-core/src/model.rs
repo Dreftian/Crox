@@ -468,6 +468,18 @@ pub struct AppState {
     pub pro_demo_active: bool,
     #[serde(default)]
     pub pro_plan: String,
+    /// Pulse: boosts emitidos por el usuario en esta instalación y recompensa diaria local.
+    #[serde(default)]
+    pub pulse_votes: u32,
+    #[serde(default)]
+    pub pulse_last_daily: String,
+    #[serde(default)]
+    pub pulse_streak: u32,
+    #[serde(default)]
+    pub pulse_voted_ids: Vec<String>,
+    /// Descubrimientos de mapas (ids de POI marcados como encontrados por el usuario).
+    #[serde(default)]
+    pub map_found: Vec<String>,
 }
 
 impl AppState {

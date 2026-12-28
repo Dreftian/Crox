@@ -124,6 +124,10 @@ pub fn render(app: &mut CroxApp, ctx: &egui::Context) {
     let overlay_tid = app.art.pro_overlay.as_ref().map(|t| t.id());
     let remote_tid = app.art.pro_remote.as_ref().map(|t| t.id());
     let themes_tid = app.art.pro_themes.as_ref().map(|t| t.id());
+    let unlimited_tid = app.art.pro_unlimited.as_ref().map(|t| t.id());
+    let noads_tid = app.art.pro_noads.as_ref().map(|t| t.id());
+    let organize_tid = app.art.pro_organize.as_ref().map(|t| t.id());
+    let nitro_tid = app.art.pro_nitro.as_ref().map(|t| t.id());
     let active = app.state.pro_demo_active;
     let active_plan = app.state.pro_plan.clone();
     let boosts = app.state.boost_balance;
@@ -258,38 +262,44 @@ pub fn render(app: &mut CroxApp, ctx: &egui::Context) {
                         // ---------- Featured benefits with original banners ----------
                         ui.label(RichText::new(tr(lang, "Diseñado para jugar a tu manera", "Designed to play your way")).font(fid(25.0, FONT_BOLD)).color(Color32::WHITE));
                         ui.add_space(4.0);
-                        ui.add(egui::Label::new(RichText::new(tr(lang, "Funciones que ya viven en Crox 1.4 y que esta página Pro presenta con arte original.", "Features already living in Crox 1.4, presented here with original Pro artwork.")).font(fid(12.2, FONT_SEMI)).color(MUTED)).wrap());
+                        ui.add(egui::Label::new(RichText::new(tr(lang, "Funciones que ya viven en Crox 1.6 y que esta página Pro presenta con arte original.", "Features already living in Crox 1.6, presented here with original Pro artwork.")).font(fid(12.2, FONT_SEMI)).color(MUTED)).wrap());
                         ui.add_space(14.0);
-                        let featured: [(Option<egui::TextureId>, &str, &str, &str, &str); 3] = [
+                        let featured: [(Option<egui::TextureId>, &str, &str, &str, &str); 9] = [
                             (overlay_tid, "Controles interactivos en la app", "Interactive in-app controls", "Activa, pausa y ajusta cada mod con un clic, atajos F1–F12 y grupos plegables.", "Toggle, pause and tune every mod with clicks, F1–F12 hotkeys and collapsible groups."),
-                            (remote_tid, "App Remote móvil", "Mobile Remote app", "Controla tus mods desde el móvil en la misma Wi-Fi con PIN de emparejamiento.", "Control your mods from your phone on the same Wi-Fi with a pairing PIN."),
+                            (unlimited_tid, "Sin límites de tiempo", "No time limits", "Crox no bloquea por horas los controles locales verificados. La demo Pro añade +5 Boosts de cola.", "Crox does not time-lock verified local controls. The Pro demo adds +5 queue Boosts."),
+                            (remote_tid, "App Remote móvil · demo", "Mobile Remote app · demo", "La app remota de Wand inspira esta tarjeta; Crox incluye servidor local LAN con PIN para tu propia red.", "Wand’s remote app inspires this card; Crox ships a local LAN server with PIN for your own network."),
                             (themes_tid, "Temas y sonidos", "Themes and sounds", "13 paletas de color y 4 paquetes de sonido para vestir Crox a tu manera.", "13 color palettes and 4 sound packs to style Crox your way."),
+                            (organize_tid, "Organización de mods", "Mod organization", "Fija tus favoritos, pliega grupos por categoría y guarda tus valores y atajos.", "Pin favorites, collapse groups by category and keep your values and hotkeys."),
+                            (noads_tid, "Cero anuncios, siempre", "Zero ads, always", "Crox no muestra publicidad ni necesita un plan para quitar anuncios.", "Crox shows no advertising and needs no plan to remove ads."),
+                            (nitro_tid, "Discord Nitro · referencia", "Discord Nitro · reference", "Beneficio de Wand Pro; no está incluido ni se simula en Crox. La demo local no vende suscripciones.", "A Wand Pro perk; it is neither included nor simulated in Crox. The local demo sells no subscriptions."),
+                            (organize_tid, "Mods guardados de verdad", "Truly saved mods", "Perfil, valores, atajos y votos se guardan en tu equipo entre sesiones.", "Profile, values, hotkeys and votes are saved on your device across sessions."),
+                            (hero_tid, "Y mucho más", "And much more", "400 controles reales de 13 juegos, mapas interactivos, 13 paletas y sonido Win32.", "400 real controls for 13 games, interactive maps, 13 palettes and Win32 sound."),
                         ];
-                        if wide_grid {
+                        let featured_cols = if wide_grid { 3 } else { 1 };
+                        for (row_idx, chunk) in featured.chunks(featured_cols).enumerate() {
                             ui.horizontal_top(|ui| {
-                                for (idx, (tid, es_title, en_title, es_desc, en_desc)) in featured.iter().enumerate() {
-                                    if idx > 0 { ui.add_space(gap); }
+                                for (j, (tid, es_title, en_title, es_desc, en_desc)) in chunk.iter().enumerate() {
+                                    if j > 0 { ui.add_space(gap); }
                                     draw_featured_card(ui, *tid, es_title, en_title, es_desc, en_desc, card_w, lang);
                                 }
                             });
-                        } else {
-                            for (idx, (tid, es_title, en_title, es_desc, en_desc)) in featured.iter().enumerate() {
-                                draw_featured_card(ui, *tid, es_title, en_title, es_desc, en_desc, card_w, lang);
-                                if idx + 1 < featured.len() { ui.add_space(18.0); }
-                            }
+                            if (row_idx + 1) * featured_cols < featured.len() { ui.add_space(18.0); }
                         }
+
                         ui.add_space(24.0);
                         ui.label(RichText::new(tr(lang, "Beneficios Pro de un vistazo", "Pro benefits at a glance")).font(fid(20.0, FONT_BOLD)).color(Color32::WHITE));
                         ui.add_space(12.0);
                         let boost_desc_es = format!("Tu saldo: {} Boosts. Activar la demo Pro te regala +5 Boosts para la cola.", boosts);
                         let boost_desc_en = format!("Your balance: {} Boosts. Activating the Pro demo grants +5 queue Boosts.", boosts);
-                        let small: [(&str, &str, &str, &str, &str); 6] = [
+                        let small: [(&str, &str, &str, &str, &str); 8] = [
                             ("01", "Mods guardados", "Saved mods", "Crox recuerda los mods activos, sus valores y atajos entre sesiones.", "Crox remembers active mods, values and hotkeys across sessions."),
                             ("02", "Impulso de juego adicional", "Extra game boosting", &boost_desc_es, &boost_desc_en),
                             ("03", "In-game overlay · HUD local", "In-game overlay · local HUD", "Crox dibuja su HUD sobre la app. No inyecta controles en juegos de terceros.", "Crox draws its HUD over the app window. It does not inject controls into third-party games."),
                             ("04", "Rol especial en Discord · demo", "Special Discord role · demo", "Marcador visual de demostración: la asignación real necesita un backend conectado.", "Visual demo marker: real role assignment needs a connected backend."),
                             ("05", "Soporte prioritario · demo", "Priority support · demo", "Etiqueta de demostración local; no abre tickets externos.", "Local demo badge; it does not open external tickets."),
-                            ("06", "Sugerir ideas para mods", "Suggest mod ideas", "La biblioteca ya integra 400 mods reales de 13 juegos de tu Steam.", "The library already bundles 400 real mods for 13 games in your Steam library."),
+                            ("06", "Sugerir ideas para mods", "Suggest mod ideas", "La biblioteca ya integra 400 mods reales de 13 juegos de tu Steam; Pulso recoge tus votos.", "The library already bundles 400 real mods for 13 games in your Steam library; Pulse collects your votes."),
+                            ("07", "Sin anuncios · siempre", "No ads · always", "Crox no muestra publicidad. No hay anuncios que quitar ni banners que bloquear.", "Crox shows no advertising. There are no ads to remove or banners to block."),
+                            ("08", "Datos en tu equipo", "Data on your device", "Perfil, progreso y copias viven en tu carpeta local; sin cuentas ni nube obligatoria.", "Profile, progress and backups live in your local folder; no account or mandatory cloud."),
                         ];
                         let small_w = if wide_grid { (content_w - gap) / 2.0 } else { content_w };
                         for chunk in small.chunks(if wide_grid { 2 } else { 1 }) {
@@ -313,7 +323,7 @@ pub fn render(app: &mut CroxApp, ctx: &egui::Context) {
                             ui.add_space(12.0);
                         }
                         ui.add_space(8.0);
-                        ui.add(egui::Label::new(RichText::new("Crox 1.5.0 · Rust + egui · Sin compras reales dentro de la app · Página Pro original, sin arte de Wand.").font(fid(10.8, FONT_SEMI)).color(MUTED)).wrap());
+                        ui.add(egui::Label::new(RichText::new("Crox 1.6.0 · Rust + egui · Sin compras reales dentro de la app · Página Pro original, sin arte de Wand.").font(fid(10.8, FONT_SEMI)).color(MUTED)).wrap());
                         ui.add_space(28.0);
                     });
                 });

@@ -293,10 +293,12 @@ fn generic_game(
 pub fn default_state() -> AppState {
     let games: Vec<Game> = Vec::new();
     let queue = vec![
-        QueueItem { id: "q-1".into(), title: "The Last of Us Part II Remastered".into(), platform: "Steam".into(), kind_es: "Actualización pendiente".into(), kind_en: "Update pending".into(), position: 1, boosts: 128, creator: "Equipo QA".into() },
-        QueueItem { id: "q-2".into(), title: "Monster Hunter Wilds".into(), platform: "Steam".into(), kind_es: "Requiere pruebas".into(), kind_en: "Requires testing".into(), position: 2, boosts: 94, creator: "Comunidad".into() },
-        QueueItem { id: "q-3".into(), title: "Lost Soul Aside".into(), platform: "Steam".into(), kind_es: "Nuevo lanzamiento".into(), kind_en: "New release".into(), position: 3, boosts: 61, creator: "Cola pública".into() },
-        QueueItem { id: "q-4".into(), title: "FINAL FANTASY VII REBIRTH".into(), platform: "Steam".into(), kind_es: "Nuevo perfil".into(), kind_en: "New profile".into(), position: 4, boosts: 43, creator: "Cola pública".into() },
+        QueueItem { id: "q-guildrun".into(), title: "Guildrun".into(), platform: "Steam".into(), kind_es: "Próximamente".into(), kind_en: "Upcoming".into(), position: 1, boosts: 87439, creator: "Comunidad".into() },
+        QueueItem { id: "q-kh25".into(), title: "KINGDOM HEARTS HD 2.5 RE MIX".into(), platform: "Steam".into(), kind_es: "Próximamente".into(), kind_en: "Upcoming".into(), position: 2, boosts: 64926, creator: "Comunidad".into() },
+        QueueItem { id: "q-bioshock-infinite".into(), title: "BioShock Infinite: Clash in the Clouds".into(), platform: "Steam".into(), kind_es: "En votación".into(), kind_en: "Voting".into(), position: 3, boosts: 50943, creator: "Comunidad".into() },
+        QueueItem { id: "q-bioshock2".into(), title: "BioShock 2: Minerva's Den".into(), platform: "Steam".into(), kind_es: "Game Pass".into(), kind_en: "Game Pass".into(), position: 4, boosts: 42382, creator: "Comunidad".into() },
+        QueueItem { id: "q-dropnauts".into(), title: "Dropnauts".into(), platform: "Steam".into(), kind_es: "En votación".into(), kind_en: "Voting".into(), position: 5, boosts: 35275, creator: "Comunidad".into() },
+        QueueItem { id: "q-nightreign".into(), title: "ELDEN RING NIGHTREIGN".into(), platform: "Steam".into(), kind_es: "Próximamente".into(), kind_en: "Upcoming".into(), position: 6, boosts: 31840, creator: "Comunidad".into() },
     ];
 
     let map_pins = vec![
@@ -323,5 +325,10 @@ pub fn default_state() -> AppState {
         sessions: Vec::new(),
         pro_demo_active: false,
         pro_plan: String::new(),
+        pulse_votes: 0,
+        pulse_last_daily: String::new(),
+        pulse_streak: 0,
+        pulse_voted_ids: Vec::new(),
+        map_found: Vec::new(),
     }
 }

@@ -40,3 +40,10 @@ Los derechos de las imágenes y logotipos de videojuegos pertenecen a sus respec
 
 - `pro_hero.jpg` (1500×460), `pro_overlay.jpg`, `pro_remote.jpg`, `pro_themes.jpg` (520×240): arte **original** generado proceduralmente con Pillow para la página Crox Pro. No proviene de Wand ni de terceros.
 - Total tras 1.4: 92 archivos en `assets/embedded`; los 4 recursos Pro ocupan ~78 KB.
+
+
+### Arte 1.6 (2026-12-28)
+
+- `embedded/map_<appid>.jpg` (13): mapas procedurales originales 1200×600 para 2050650, 3764200, 2531310, 3378960, 287290, 2373990, 2246340, 2515020, 2651280, 1196590, 2909400, 1030840 y 1817190.
+- `embedded/pulse_0.jpg`, `pulse_4.jpg`: tarjetas originales para Guildrun y Dropnauts; `pulse_1/2/3/5.jpg`: arte oficial de Steam CDN (Kingdom Hearts HD, BioShock Infinite, BioShock 2, Elden Ring Nightreign) usado como cápsula de juego.
+- `embedded/pro_unlimited.jpg`, `pro_noads.jpg`, `pro_organize.jpg`, `pro_nitro.jpg`: banners originales para la página Pro ampliada.

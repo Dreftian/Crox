@@ -106,6 +106,34 @@ const ICON_ART: &[(u32, &[u8])] = &[
     (1304930, include_bytes!("../../../assets/embedded/icon_1304930.jpg")),
 ];
 
+/// Original procedural cartography backgrounds for the interactive map explorer (1200×600).
+const MAP_ART: &[(u32, &[u8])] = &[
+    (2050650, include_bytes!("../../../assets/embedded/map_2050650.jpg")),
+    (3764200, include_bytes!("../../../assets/embedded/map_3764200.jpg")),
+    (2531310, include_bytes!("../../../assets/embedded/map_2531310.jpg")),
+    (3378960, include_bytes!("../../../assets/embedded/map_3378960.jpg")),
+    (287290, include_bytes!("../../../assets/embedded/map_287290.jpg")),
+    (2373990, include_bytes!("../../../assets/embedded/map_2373990.jpg")),
+    (2246340, include_bytes!("../../../assets/embedded/map_2246340.jpg")),
+    (2515020, include_bytes!("../../../assets/embedded/map_2515020.jpg")),
+    (2651280, include_bytes!("../../../assets/embedded/map_2651280.jpg")),
+    (1196590, include_bytes!("../../../assets/embedded/map_1196590.jpg")),
+    (2909400, include_bytes!("../../../assets/embedded/map_2909400.jpg")),
+    (1030840, include_bytes!("../../../assets/embedded/map_1030840.jpg")),
+    (1817190, include_bytes!("../../../assets/embedded/map_1817190.jpg")),
+];
+
+/// Community Pulse cards: official Steam capsule art where available and original compositions
+/// for the two games without a public store capsule.
+const PULSE_ART: &[&[u8]] = &[
+    include_bytes!("../../../assets/embedded/pulse_0.jpg"),
+    include_bytes!("../../../assets/embedded/pulse_1.jpg"),
+    include_bytes!("../../../assets/embedded/pulse_2.jpg"),
+    include_bytes!("../../../assets/embedded/pulse_3.jpg"),
+    include_bytes!("../../../assets/embedded/pulse_4.jpg"),
+    include_bytes!("../../../assets/embedded/pulse_5.jpg"),
+];
+
 pub struct ArtCache {
     rows: HashMap<u32, TextureHandle>,
     heroes: HashMap<u32, TextureHandle>,
@@ -120,6 +148,12 @@ pub struct ArtCache {
     pub pro_overlay: Option<TextureHandle>,
     pub pro_remote: Option<TextureHandle>,
     pub pro_themes: Option<TextureHandle>,
+    pub pro_unlimited: Option<TextureHandle>,
+    pub pro_noads: Option<TextureHandle>,
+    pub pro_organize: Option<TextureHandle>,
+    pub pro_nitro: Option<TextureHandle>,
+    maps: HashMap<u32, TextureHandle>,
+    pulse: Vec<TextureHandle>,
 }
 
 impl ArtCache {
@@ -145,7 +179,13 @@ impl ArtCache {
         let pro_overlay = decode_texture(ctx, "crox-pro-overlay", include_bytes!("../../../assets/embedded/pro_overlay.jpg"));
         let pro_remote = decode_texture(ctx, "crox-pro-remote", include_bytes!("../../../assets/embedded/pro_remote.jpg"));
         let pro_themes = decode_texture(ctx, "crox-pro-themes", include_bytes!("../../../assets/embedded/pro_themes.jpg"));
-        Self { rows, heroes, icons, covers, details, highlights, logo, pro_hero, pro_overlay, pro_remote, pro_themes }
+        let pro_unlimited = decode_texture(ctx, "crox-pro-unlimited", include_bytes!("../../../assets/embedded/pro_unlimited.jpg"));
+        let pro_noads = decode_texture(ctx, "crox-pro-noads", include_bytes!("../../../assets/embedded/pro_noads.jpg"));
+        let pro_organize = decode_texture(ctx, "crox-pro-organize", include_bytes!("../../../assets/embedded/pro_organize.jpg"));
+        let pro_nitro = decode_texture(ctx, "crox-pro-nitro", include_bytes!("../../../assets/embedded/pro_nitro.jpg"));
+        let maps = load_set(ctx, MAP_ART, "crox-map");
+        let pulse = PULSE_ART.iter().enumerate().filter_map(|(i, bytes)| decode_texture(ctx, &format!("crox-pulse-{i}"), bytes)).collect();
+        Self { rows, heroes, icons, covers, details, highlights, logo, pro_hero, pro_overlay, pro_remote, pro_themes, pro_unlimited, pro_noads, pro_organize, pro_nitro, maps, pulse }
     }
 
     pub fn row(&self, app_id: u32) -> Option<TextureId> {
@@ -170,6 +210,14 @@ impl ArtCache {
 
     pub fn highlight(&self, index: usize) -> Option<TextureId> {
         self.highlights.get(index).map(TextureHandle::id)
+    }
+
+    pub fn map_bg(&self, app_id: u32) -> Option<TextureId> {
+        self.maps.get(&app_id).map(TextureHandle::id)
+    }
+
+    pub fn pulse_bg(&self, index: usize) -> Option<TextureId> {
+        self.pulse.get(index).map(TextureHandle::id)
     }
 }
 

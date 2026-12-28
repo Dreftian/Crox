@@ -251,6 +251,8 @@ pub struct CroxApp {
     pub search_selected: usize,
     /// Fade-in timestamp used when switching routes (respects animation settings).
     pub route_fade_started: Instant,
+    /// Pantalla de carga inicial estilo Wand (se puede omitir con CROX_SKIP_SPLASH=1).
+    pub splash_started: Instant,
     pub search_query: String,
     pub process_search: String,
     pub library_filter: LibraryFilter,
@@ -260,15 +262,31 @@ pub struct CroxApp {
     pub pinned_only: bool,
     pub selected_map_game: String,
     pub selected_pin_id: Option<String>,
-    pub map_add_mode: bool,
     /// Búsqueda y navegación (zoom/arrastre) del mapa interactivo.
     pub map_search: String,
     pub map_zoom: f32,
     pub map_pan: egui::Vec2,
-    pub map_center_pin: bool,
-    pub new_pin_label: String,
-    pub new_pin_cat: String,
-    pub new_pin_notes: String,
+    pub map_explorer: bool,
+    pub map_gallery_search: String,
+    pub map_gallery_filter: u8,
+    pub map_gallery_sort: u8,
+    pub map_gallery_list: bool,
+    pub map_mode_filter: u8,
+    pub map_hide_all: bool,
+    pub map_selected_map: usize,
+    pub map_hidden_cats: HashSet<String>,
+    pub map_selected_poi: Option<String>,
+    pub pulse_tab: u8,
+    pub pulse_filter: u8,
+    pub pulse_voted: HashSet<String>,
+    pub clips_search: String,
+    pub clips_favorites_only: bool,
+    pub clips_group_by_game: bool,
+    pub clips_grid_view: bool,
+    pub clips_features_open: bool,
+    pub clips_sort_recent: bool,
+    pub clips_community_preview: Option<usize>,
+    pub clips_local_preview: Option<String>,
     pub clip_tier_filter: Option<char>,
     pub capture_files: Vec<CaptureFile>,
     pub active_session: Option<ActiveSession>,
@@ -307,6 +325,11 @@ impl CroxApp {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
         ui::install_fonts(&cc.egui_ctx);
         let mut state = load_state();
+        // 1.5 y anteriores traían una cola local de 4 elementos de demostración. En 1.6
+        // estrenamos la cola Pulse con los títulos y votos que muestra la pantalla comunitaria.
+        if state.queue.len() == 4 && state.queue.first().map(|q| q.id == "q-1").unwrap_or(false) {
+            state.queue = crox_core::catalog::default_state().queue;
+        }
         // Crox 1.4 y anteriores marcaban ON los interruptores solo en el estado local, sin
         // escribir en el juego. Al arrancar 1.5 ningún parche está aplicado todavía: se
         // limpian esos ON fantasma para que la UI refleje la memoria real desde el inicio.
@@ -352,6 +375,7 @@ impl CroxApp {
             show_search_overlay: false,
             search_selected: 0,
             route_fade_started: Instant::now(),
+            splash_started: Instant::now(),
             search_query: String::new(),
             process_search: String::new(),
             library_filter: LibraryFilter::All,
@@ -361,15 +385,31 @@ impl CroxApp {
             pinned_only: false,
             selected_map_game,
             selected_pin_id: None,
-            map_add_mode: false,
-            map_search: String::new(),
+                map_search: String::new(),
             map_zoom: 1.0,
             map_pan: egui::Vec2::ZERO,
-            map_center_pin: false,
-            new_pin_label: String::new(),
-            new_pin_cat: "Punto clave".into(),
-            new_pin_notes: String::new(),
-            clip_tier_filter: None,
+                map_explorer: false,
+            map_gallery_search: String::new(),
+            map_gallery_filter: 0,
+            map_gallery_sort: 0,
+            map_gallery_list: false,
+            map_mode_filter: 0,
+            map_hide_all: false,
+            map_selected_map: 0,
+            map_hidden_cats: HashSet::new(),
+            map_selected_poi: None,
+            pulse_tab: 0,
+            pulse_filter: 0,
+            pulse_voted: HashSet::new(),
+            clips_search: String::new(),
+            clips_favorites_only: false,
+            clips_group_by_game: false,
+            clips_grid_view: true,
+            clips_features_open: true,
+            clips_sort_recent: true,
+            clips_community_preview: None,
+            clips_local_preview: None,
+                        clip_tier_filter: None,
             capture_files,
             active_session: None,
             capturing_hotkey: None,
@@ -1093,6 +1133,14 @@ impl CroxApp {
 
 impl eframe::App for CroxApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        // Splash de carga original de Crox: marca, lema y spinner. CROX_SKIP_SPLASH=1 lo omite
+        // (QA) y CROX_SPLASH_MS permite alargarlo para capturas.
+        let splash_ms: u64 = std::env::var("CROX_SPLASH_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(1400);
+        if std::env::var("CROX_SKIP_SPLASH").is_err() && self.splash_started.elapsed().as_millis() < splash_ms as u128 {
+            ui::splash::render(self, ctx);
+            ctx.request_repaint_after(Duration::from_millis(16));
+            return;
+        }
         let wanted_zoom = if self.state.settings.large_text { 1.15_f32 } else { 1.0_f32 };
         if (ctx.zoom_factor() - wanted_zoom).abs() > 0.001 {
             ctx.set_zoom_factor(wanted_zoom);

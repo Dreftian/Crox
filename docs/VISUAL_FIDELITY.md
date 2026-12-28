@@ -176,3 +176,13 @@ La comparación se hizo con **ambas aplicaciones abiertas a la vez** (Wand 12.82
 - Portada en `web/` con las secciones Hero, Stats, Características, 400 mods reales, Crox Pro, Galería, Arquitectura y Descargas. Usa capturas reales de la release 1.4.0 servidas en `web/public/media` y 4 banners Pro originales.
 - Animaciones: tilt 3D del mockup, auroras, grain, contadores con IntersectionObserver, reveals progresivos, marquee de juegos, filtros de galería y lightbox con Esc; respeta `prefers-reduced-motion`.
 - Verificada con 65 imágenes cargadas sin errores, 10.635 px de alto en 1280×800, selección de plan interactiva y filtro Inicio (2 capturas). Capturas: `docs/capturas/web-crox-1.4-hero.png` y `docs/capturas/web-crox-1.4-pro.png`.
+
+
+## 12. Crox 1.6.0 — splash, Maps, Mejores momentos, Pulse y Pro ampliado (2026-12-28)
+
+- Splash original con auroras, partículas, spinner y lema; sin marca Wand.
+- Mapas: galería de 15 juegos con arte cartográfico original (13 imágenes embebidas), filtros y orden; explorador RE4 con 438 pines procedurales, progreso de descubrimiento, checklist por categorías, búsqueda, zoom/arrastre, pines propios persistentes.
+- Mejores momentos: comunidad de ejemplo (4 tarjetas con arte oficial de Steam), funciones de captura, filtros/agrupación, vista previa modal y backup JSON real en `%APPDATA%\Crox\backups\clips-backup.json`.
+- Pulse: hero degradado con cohete propio, podio con arte de Steam/CDN y tarjetas propias para Guildrun/Dropnauts, Boosts votables persistentes, recompensa diaria local, racha e invitación.
+- Pro: 9 tarjetas ilustradas (13 imágenes originales en total con las 4 iniciales), 8 beneficios, 3 planes demo. Todo lo no implementado (backend social, cuentas, pagos, Nitro) está etiquetado como demo o referencia.
+- Capturas release: `docs/capturas/crox-v1.6-*.png`. Investigación de trainers: `docs/TRAINERS_RESEARCH_1.6.md`.

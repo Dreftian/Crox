@@ -10,4 +10,5 @@ crox-process.workspace = true
 eframe.workspace = true
 egui.workspace = true
 chrono.workspace = true
+serde_json.workspace = true
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png"] }

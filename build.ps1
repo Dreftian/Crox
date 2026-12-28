@@ -1,7 +1,7 @@
 # Compila Crox en Windows (GNU/MinGW sin Visual Studio) y opcionalmente genera instalador NSIS + ZIP portable
 param([switch]$Release, [switch]$Installer, [switch]$Run)
 $ErrorActionPreference = "Stop"
-$version = "1.5.0"
+$version = "1.6.0"
 $mingwBin = "C:\Users\Dreitz\Desktop\Projects\Reload\Codigo\.tools\mingw\mingw64\bin"
 $makensis = "C:\Users\Dreitz\Desktop\Projects\Reload\Codigo\.tools\nsis\makensis.exe"
 if (Test-Path $mingwBin) { $env:PATH = "$mingwBin;$env:PATH" }
@@ -29,24 +29,16 @@ if ($Installer) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot "docs\ARCHITECTURE.md") -Destination (Join-Path $stage "docs") -Force
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot "docs\DATA_PROVENANCE.md") -Destination (Join-Path $stage "docs") -Force
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot "docs\MEMORY_ENGINE.md") -Destination (Join-Path $stage "docs") -Force
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot "docs\TRAINERS_RESEARCH_1.6.md") -Destination (Join-Path $stage "docs") -Force
     $capturas = @(
-        "crox-v1.4-home.png",
-        "crox-v1.4-home-descubre.png",
-        "crox-v1.4-busqueda.png",
-        "crox-v1.4-menu-perfil.png",
-        "crox-v1.4-configuracion-general.png",
-        "crox-v1.4-configuracion-personalizacion.png",
-        "crox-v1.4-configuracion-accesibilidad.png",
-        "crox-v1.4-ficha-juego.png",
-        "crox-v1.4-pro-hero.png",
-        "crox-v1.4-pro-beneficios.png",
-        "crox-v1.4-pro-activo.png",
-        "crox-v1.4-ficha-compacta-480.png",
-        "crox-v1.4-home-compacto-480.png",
-        "crox-v1.4-home-1024.png",
-        "crox-v1.4-home-1600.png",
-        "crox-v1.5-motor-real.png",
-        "crox-v1.5-mapa-interactivo.png"
+        "crox-v1.6-splash.png",
+        "crox-v1.6-home.png",
+        "crox-v1.6-mapas.png",
+        "crox-v1.6-mapa-explorador.png",
+        "crox-v1.6-mejores-momentos.png",
+        "crox-v1.6-pulse.png",
+        "crox-v1.6-pro-hero.png",
+        "crox-v1.6-pro-beneficios.png"
     )
     foreach ($cap in $capturas) {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot "docs\capturas\$cap") -Destination (Join-Path $stage "docs\capturas") -Force

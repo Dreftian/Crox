@@ -313,7 +313,7 @@ pub fn render(app: &mut CroxApp, ctx: &egui::Context) {
                             ui.add_space(12.0);
                         }
                         ui.add_space(8.0);
-                        ui.add(egui::Label::new(RichText::new("Crox 1.4.0 · Rust + egui · Sin compras reales dentro de la app · Página Pro original, sin arte de Wand.").font(fid(10.8, FONT_SEMI)).color(MUTED)).wrap());
+                        ui.add(egui::Label::new(RichText::new("Crox 1.5.0 · Rust + egui · Sin compras reales dentro de la app · Página Pro original, sin arte de Wand.").font(fid(10.8, FONT_SEMI)).color(MUTED)).wrap());
                         ui.add_space(28.0);
                     });
                 });

@@ -13,7 +13,7 @@ use crox_core::{SafeLocalBackend, TrainerBackend, WandTheme};
 use crox_process::{
     discover_epic_games, discover_steam_games, discover_steam_manifests, find_running_by_name,
     launch_executable, launch_steam_game, play_cue, read_system_telemetry, scan_capture_files,
-    scan_processes, AudioCue, CaptureFile, EpicGame, ProcessInfo, SteamGame, SystemTelemetry,
+    scan_processes, AudioCue, CaptureFile, EpicGame, NativeRuntime, ProcessInfo, SteamGame, SystemTelemetry,
 };
 use egui::{Color32, CornerRadius, Stroke};
 
@@ -228,6 +228,12 @@ pub struct CroxApp {
     pub state: AppState,
     pub art: ArtCache,
     pub backend: SafeLocalBackend,
+    /// Motor real de memoria (API de Windows, perfiles propios verificados).
+    /// `backend` queda solo como estado informativo legado.
+    pub runtime: NativeRuntime,
+    /// Evita reintentar cada frame una conexión que ya falló en esta sesión.
+    pub runtime_attach_blocked: bool,
+    pub runtime_attach_retry: Instant,
     pub route: Route,
     pub game_tab: GameTab,
     pub history: Vec<Route>,
@@ -255,6 +261,11 @@ pub struct CroxApp {
     pub selected_map_game: String,
     pub selected_pin_id: Option<String>,
     pub map_add_mode: bool,
+    /// Búsqueda y navegación (zoom/arrastre) del mapa interactivo.
+    pub map_search: String,
+    pub map_zoom: f32,
+    pub map_pan: egui::Vec2,
+    pub map_center_pin: bool,
     pub new_pin_label: String,
     pub new_pin_cat: String,
     pub new_pin_notes: String,
@@ -296,6 +307,17 @@ impl CroxApp {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
         ui::install_fonts(&cc.egui_ctx);
         let mut state = load_state();
+        // Crox 1.4 y anteriores marcaban ON los interruptores solo en el estado local, sin
+        // escribir en el juego. Al arrancar 1.5 ningún parche está aplicado todavía: se
+        // limpian esos ON fantasma para que la UI refleje la memoria real desde el inicio.
+        let mut phantom_on = 0usize;
+        for game in &mut state.games {
+            for m in &mut game.mods {
+                if let ModKind::Toggle { enabled } = &mut m.kind {
+                    if *enabled { *enabled = false; phantom_on += 1; }
+                }
+            }
+        }
         let initial_sync = reconcile_library_state(&mut state, &discover_steam_games(), &discover_epic_games());
         let steam_count = initial_sync.total;
         let capture_files = scan_capture_files(&state.settings.capture_folder);
@@ -314,6 +336,9 @@ impl CroxApp {
             state,
             art,
             backend: SafeLocalBackend::default(),
+            runtime: NativeRuntime::new(),
+            runtime_attach_blocked: false,
+            runtime_attach_retry: Instant::now(),
             route: Route::Home,
             game_tab: GameTab::Customize,
             history: vec![Route::Home],
@@ -337,6 +362,10 @@ impl CroxApp {
             selected_map_game,
             selected_pin_id: None,
             map_add_mode: false,
+            map_search: String::new(),
+            map_zoom: 1.0,
+            map_pan: egui::Vec2::ZERO,
+            map_center_pin: false,
             new_pin_label: String::new(),
             new_pin_cat: "Punto clave".into(),
             new_pin_notes: String::new(),
@@ -374,6 +403,10 @@ impl CroxApp {
             applied_theme: None,
         };
         app.apply_theme(&cc.egui_ctx, initial_theme);
+        if phantom_on > 0 {
+            app.mark_dirty();
+            app.notify(format!("Crox 1.5: {phantom_on} mods aparecían como ON sin estar aplicados; se han restablecido a OFF. Actívalos dentro de una sesión con motor real."), false);
+        }
         if app.state.settings.remote_server_enabled {
             app.start_remote_server();
         }
@@ -656,6 +689,9 @@ impl CroxApp {
 
     pub fn start_session(&mut self, game_id: &str) {
         let Some(game) = self.state.find_game(game_id).cloned() else { return };
+        // Re-escanear procesos antes de buscar el juego: el usuario pudo abrirlo con Steam
+        // después de arrancar Crox y la lista en caché tendría hasta 4 s de antigüedad.
+        self.refresh_processes();
         let mut pid = self.running_pid_for(&game.exe_name);
         let mut launched_via = String::new();
         if pid.is_none() {
@@ -678,7 +714,12 @@ impl CroxApp {
                 }
             }
         }
+        // El backend local legado se conserva para la UI de arquitectura; el motor real
+        // es `runtime` y solo se marca conectado si el proceso y la versión son verificables.
         let _ = self.backend.attach(&game.id, pid);
+        self.runtime.detach();
+        self.runtime_attach_blocked = false;
+        let attach_result = pid.map(|p| self.runtime.attach(p, game.steam_app_id));
         let label = Local::now().format("%Y-%m-%d %H:%M").to_string();
         if let Some(g) = self.state.find_game_mut(&game.id) {
             g.last_played = Some(label.clone());
@@ -690,26 +731,135 @@ impl CroxApp {
         });
         self.mark_dirty();
         self.cue(AudioCue::Execute);
-        let msg = if !launched_via.is_empty() {
-            format!("Lanzando {} vía {}", game.title, launched_via)
-        } else if let Some(p) = pid {
-            format!("Conectado en solo lectura a {} (PID {p})", game.title)
+        if !launched_via.is_empty() {
+            self.notify(format!("Lanzando {} vía {} · conectando motor real…", game.title, launched_via), false);
+        } else if let Some(res) = attach_result {
+            match res {
+                Ok(msg) => self.notify(msg, false),
+                Err(err) => {
+                    // Un juego sin perfil verificado no bloquea la sesión (contadores, clips,
+                    // historial), pero se avisa con claridad de que los mods NO se aplicarán.
+                    if !launched_via.is_empty() || pid.is_none() { self.runtime_attach_blocked = false; }
+                    self.notify(err, true);
+                }
+            }
         } else {
-            format!("Sesión activa (modo seguro): {}", game.title)
-        };
-        self.notify(msg, false);
+            self.notify(format!("Sesión iniciada: {} · esperando proceso del juego para conectar el motor…", game.title), false);
+        }
     }
+
+    /// Punto único para activar/desactivar un mod de tipo Toggle.
+    /// - Con sesión y perfil verificado: escribe memoria, relee para confirmar y solo
+    ///   entonces marca ON en el estado (los ticks posteriores lo reaplican).
+    /// - Sin sesión, sin perfil o con fallo de escritura: el estado permanece OFF y se
+    ///   muestra un aviso claro; nunca se simula un ON.
+    pub fn set_mod_toggle(&mut self, game_id: &str, mod_id: &str, enabled: bool) {
+        let Some(game) = self.state.find_game(game_id).cloned() else { return };
+        let Some(entry) = game.mods.iter().find(|m| m.id == mod_id).cloned() else { return };
+        if !matches!(entry.kind, ModKind::Toggle { .. }) { return; }
+        let name = entry.name_es.clone();
+        let tier = entry.tier;
+        if enabled {
+            if self.active_session.as_ref().map(|s| s.game_id.as_str()) != Some(game_id) {
+                if let Some(g) = self.state.find_game_mut(game_id) {
+                    if let Some(m) = g.mods.iter_mut().find(|m| m.id == mod_id) {
+                        if let ModKind::Toggle { enabled: e } = &mut m.kind { *e = false; }
+                    }
+                }
+                self.cue(AudioCue::Error);
+                self.notify(format!("{name}: pulsa Jugar para iniciar una sesión con motor real. El mod sigue OFF."), true);
+                return;
+            }
+            let Some(app_id) = game.steam_app_id else {
+                self.notify(format!("{name}: este juego no tiene AppID/perfil verificado. El mod sigue OFF."), true);
+                return;
+            };
+            match self.runtime.set_mod(app_id, mod_id, true) {
+                Ok(summary) => {
+                    if let Some(g) = self.state.find_game_mut(game_id) {
+                        if let Some(m) = g.mods.iter_mut().find(|m| m.id == mod_id) {
+                            if let ModKind::Toggle { enabled: e } = &mut m.kind { *e = true; }
+                        }
+                    }
+                    self.mark_dirty();
+                    self.cue(AudioCue::Enable);
+                    self.notify(format!("{name}: ON · {summary}"), false);
+                    if tier == 'A' && self.state.settings.auto_highlights_enabled {
+                        let title = game.title.clone();
+                        self.trigger_clip_event(&title, &format!("{} — {}", title, name), 'A', vec![name]);
+                    }
+                }
+                Err(err) => {
+                    if let Some(g) = self.state.find_game_mut(game_id) {
+                        if let Some(m) = g.mods.iter_mut().find(|m| m.id == mod_id) {
+                            if let ModKind::Toggle { enabled: e } = &mut m.kind { *e = false; }
+                        }
+                    }
+                    self.mark_dirty();
+                    self.cue(AudioCue::Error);
+                    self.notify(format!("{name}: {err}"), true);
+                }
+            }
+        } else {
+            if let Some(app_id) = game.steam_app_id {
+                let _ = self.runtime.set_mod(app_id, mod_id, false);
+            }
+            if let Some(g) = self.state.find_game_mut(game_id) {
+                if let Some(m) = g.mods.iter_mut().find(|m| m.id == mod_id) {
+                    if let ModKind::Toggle { enabled: e } = &mut m.kind { *e = false; }
+                }
+            }
+            self.mark_dirty();
+            self.cue(AudioCue::Disable);
+            self.notify(format!("{name}: OFF"), false);
+        }
+    }
+
+    /// Si hay una sesión activa sin motor conectado (juego lanzado por Steam), busca su
+    /// PID y se conecta cuando aparece. Un fallo de perfil/versión bloquea reintentos.
+    fn poll_runtime_attach(&mut self, ctx: &egui::Context) {
+        if let Some(sess) = self.active_session.as_ref().map(|s| s.game_id.clone()) {
+            if !self.runtime.is_attached() && !self.runtime_attach_blocked && Instant::now() >= self.runtime_attach_retry {
+                self.runtime_attach_retry = Instant::now() + Duration::from_millis(1200);
+                if self.last_scan.elapsed() >= Duration::from_secs(1) { self.refresh_processes(); }
+                let Some(game) = self.state.find_game(&sess).cloned() else { return };
+                if let Some(pid) = self.running_pid_for(&game.exe_name) {
+                    match self.runtime.attach(pid, game.steam_app_id) {
+                        Ok(msg) => { self.notify(msg, false); }
+                        Err(err) => { self.runtime_attach_blocked = true; self.notify(err, true); }
+                    }
+                }
+            }
+            if self.runtime.is_attached() {
+                self.runtime.tick();
+                if let Some(err) = self.runtime.take_error() { self.notify(err, true); }
+                ctx.request_repaint_after(Duration::from_millis(80));
+            } else if self.active_session.is_some() {
+                ctx.request_repaint_after(Duration::from_millis(300));
+            }
+        } else if self.runtime.is_attached() {
+            self.runtime.detach();
+        }
+    }
+
 
     pub fn stop_session(&mut self) {
         let Some(sess) = self.active_session.take() else { return };
         let elapsed = sess.started_at.elapsed().as_secs();
         self.backend.detach();
+        self.runtime.detach();
+        self.runtime_attach_blocked = false;
         let mut mods_used = 0;
         let mut game_title = sess.game_id.clone();
         if let Some(g) = self.state.find_game_mut(&sess.game_id) {
             game_title = g.title.clone();
             mods_used = g.active_mods_count();
             g.total_play_minutes += (elapsed / 60).max(if elapsed > 10 { 1 } else { 0 });
+            // Al soltar el proceso se dejan de aplicar los parches: la UI no debe seguir
+            // mostrando interruptores ON sin que exista respaldo en memoria.
+            for m in &mut g.mods {
+                if let ModKind::Toggle { enabled } = &mut m.kind { *enabled = false; }
+            }
         }
         self.state.sessions.insert(0, SessionRecord {
             game_id: sess.game_id,
@@ -837,30 +987,33 @@ impl CroxApp {
         for cmd in cmds {
             match cmd {
                 RemoteCommand::ToggleMod { game_id, mod_id } => {
-                    let mut msg = None;
-                    let mut was_on = false;
-                    if let Some(g) = self.state.find_game_mut(&game_id) {
-                        if let Some(m) = g.mods.iter_mut().find(|m| m.id == mod_id) {
-                            match &mut m.kind {
-                                ModKind::Toggle { enabled } => {
-                                    *enabled = !*enabled;
-                                    was_on = *enabled;
-                                    msg = Some(format!("[Remoto] {}: {}", m.name_es, if *enabled { "ON" } else { "OFF" }));
-                                }
-                                ModKind::Action { count, last_triggered } => {
-                                    *count += 1;
-                                    *last_triggered = Some(Local::now().format("%H:%M:%S").to_string());
-                                    was_on = true;
-                                    msg = Some(format!("[Remoto] {} (#{})", m.name_es, count));
-                                }
-                                _ => {}
+                    let entry = self.state.find_game(&game_id).and_then(|g| g.mods.iter().find(|m| m.id == mod_id)).cloned();
+                    if let Some(m) = entry {
+                        match m.kind {
+                            ModKind::Toggle { enabled } => {
+                                // El mando remoto también pasa por la verificación de memoria.
+                                self.set_mod_toggle(&game_id, &mod_id, !enabled);
+                                updated = true;
                             }
+                            ModKind::Action { .. } => {
+                                let mut msg = None;
+                                if let Some(g) = self.state.find_game_mut(&game_id) {
+                                    if let Some(m) = g.mods.iter_mut().find(|m| m.id == mod_id) {
+                                        if let ModKind::Action { count, last_triggered } = &mut m.kind {
+                                            *count += 1;
+                                            *last_triggered = Some(Local::now().format("%H:%M:%S").to_string());
+                                            msg = Some(format!("[Remoto] {} (#{})", m.name_es, count));
+                                        }
+                                    }
+                                }
+                                if let Some(t) = msg {
+                                    self.cue(AudioCue::Execute);
+                                    self.notify(t, false);
+                                    updated = true;
+                                }
+                            }
+                            _ => {}
                         }
-                    }
-                    if let Some(t) = msg {
-                        self.cue(if was_on { AudioCue::Enable } else { AudioCue::Disable });
-                        self.notify(t, false);
-                        updated = true;
                     }
                 }
             }
@@ -918,19 +1071,15 @@ impl CroxApp {
             ];
             for (key, name) in keys {
                 if ctx.input(|i| i.key_pressed(key)) {
-                    let mut toggled = None;
-                    if let Some(g) = self.state.find_game_mut(game_id) {
-                        if let Some(m) = g.mods.iter_mut().find(|m| m.hotkey == name) {
-                            if let ModKind::Toggle { enabled } = &mut m.kind {
-                                *enabled = !*enabled;
-                                toggled = Some((m.name_es.clone(), *enabled));
-                            }
+                    let mut target = None;
+                    if let Some(m) = self.state.find_game(game_id).and_then(|g| g.mods.iter().find(|m| m.hotkey == name)).cloned() {
+                        if let ModKind::Toggle { enabled } = m.kind {
+                            target = Some((m.id, !enabled));
                         }
                     }
-                    if let Some((mn, en)) = toggled {
-                        self.cue(if en { AudioCue::Enable } else { AudioCue::Disable });
-                        self.mark_dirty();
-                        self.notify(format!("{mn}: {}", if en { "ON" } else { "OFF" }), false);
+                    if let Some((mid, want)) = target {
+                        // Mismo camino real que el clic en el interruptor: sin motor no hay ON.
+                        self.set_mod_toggle(game_id, &mid, want);
                     }
                 }
             }
@@ -971,6 +1120,9 @@ impl eframe::App for CroxApp {
         }
 
         self.handle_hotkeys(ctx);
+
+        // Motor real: conectar cuando aparece el proceso y reaplicar parches activos.
+        self.poll_runtime_attach(ctx);
 
         if self.active_session.is_some() || self.remote_server.is_some() {
             ctx.request_repaint_after(Duration::from_millis(450));

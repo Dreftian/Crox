@@ -1,7 +1,7 @@
 # Compila Crox en Windows (GNU/MinGW sin Visual Studio) y opcionalmente genera instalador NSIS + ZIP portable
 param([switch]$Release, [switch]$Installer, [switch]$Run)
 $ErrorActionPreference = "Stop"
-$version = "1.4.0"
+$version = "1.5.0"
 $mingwBin = "C:\Users\Dreitz\Desktop\Projects\Reload\Codigo\.tools\mingw\mingw64\bin"
 $makensis = "C:\Users\Dreitz\Desktop\Projects\Reload\Codigo\.tools\nsis\makensis.exe"
 if (Test-Path $mingwBin) { $env:PATH = "$mingwBin;$env:PATH" }
@@ -28,6 +28,7 @@ if ($Installer) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot "docs\VISUAL_FIDELITY.md") -Destination (Join-Path $stage "docs") -Force
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot "docs\ARCHITECTURE.md") -Destination (Join-Path $stage "docs") -Force
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot "docs\DATA_PROVENANCE.md") -Destination (Join-Path $stage "docs") -Force
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot "docs\MEMORY_ENGINE.md") -Destination (Join-Path $stage "docs") -Force
     $capturas = @(
         "crox-v1.4-home.png",
         "crox-v1.4-home-descubre.png",
@@ -43,7 +44,9 @@ if ($Installer) {
         "crox-v1.4-ficha-compacta-480.png",
         "crox-v1.4-home-compacto-480.png",
         "crox-v1.4-home-1024.png",
-        "crox-v1.4-home-1600.png"
+        "crox-v1.4-home-1600.png",
+        "crox-v1.5-motor-real.png",
+        "crox-v1.5-mapa-interactivo.png"
     )
     foreach ($cap in $capturas) {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot "docs\capturas\$cap") -Destination (Join-Path $stage "docs\capturas") -Force

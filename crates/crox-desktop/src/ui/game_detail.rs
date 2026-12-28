@@ -626,24 +626,8 @@ fn apply_compact_actions(
     for action in actions {
         match action {
             ModAction::Toggle(mid, enabled) => {
-                let mut name = String::new();
-                let mut tier = 'B';
-                if let Some(g) = app.state.find_game_mut(game_id) {
-                    if let Some(m) = g.mods.iter_mut().find(|m| m.id == mid) {
-                        if let ModKind::Toggle { enabled: e } = &mut m.kind {
-                            *e = enabled;
-                        }
-                        name = if lang == crox_core::model::Language::Es { m.name_es.clone() } else { m.name_en.clone() };
-                        tier = m.tier;
-                    }
-                }
-                app.mark_dirty();
-                app.cue(if enabled { AudioCue::Enable } else { AudioCue::Disable });
-                app.notify(format!("{}: {}", name, if enabled { "ON" } else { "OFF" }), false);
-                if enabled && tier == 'A' && app.state.settings.auto_highlights_enabled {
-                    let title = app.state.find_game(game_id).map(|g| g.title.clone()).unwrap_or_default();
-                    app.trigger_clip_event(&title, &format!("{} — {}", title, name), 'A', vec![name]);
-                }
+                // Motor real: solo se marca ON si se escribió y verificó la memoria del juego.
+                app.set_mod_toggle(game_id, &mid, enabled);
             }
             ModAction::Numeric(mid, val) => {
                 let mut name = String::new();
@@ -1598,13 +1582,19 @@ pub fn render(app: &mut CroxApp, ui: &mut Ui, game_id: &str) {
                 rp.line_segment([pos2(row.left(), row.bottom() - 0.5), pos2(row.right(), row.bottom() - 0.5)], Stroke::new(1.0_f32, rgba(255, 255, 255, 13)));
                 ly += 30.0;
             }
-            // Session state line
-            let st_txt = if is_session {
-                crox_core::i18n::tr(lang, "Sesión activa: el perfil está en marcha.", "Session active: profile is running.")
+            // Session / real memory-engine state line (never claims a connection that is not active).
+            let (st_txt, st_color) = if is_session {
+                if let Some(info) = app.runtime.info() {
+                    (format!("Motor real · PID {} · {} parche(s) activo(s)", info.pid, info.active_mods), rgba(80, 230, 225, 235))
+                } else if app.runtime_attach_blocked {
+                    (crox_core::i18n::tr(lang, "Sesión sin motor: versión sin perfil verificado.", "Session without engine: unverified build.").to_string(), rgba(255, 196, 92, 230))
+                } else {
+                    (crox_core::i18n::tr(lang, "Sesión activa · esperando proceso del juego…", "Session active · waiting for game process…").to_string(), rgba(255, 255, 255, 150))
+                }
             } else {
-                crox_core::i18n::tr(lang, "Sin sesión activa. Pulsa Jugar para iniciarla.", "No active session. Press Play to start.")
+                (crox_core::i18n::tr(lang, "Sin sesión activa. Pulsa Jugar para iniciarla.", "No active session. Press Play to start.").to_string(), rgba(255, 255, 255, 140))
             };
-            rp.text(pos2(lx, (ly + 8.0).min(lower.bottom() - 84.0)), Align2::LEFT_TOP, st_txt, fid(11.2, FONT_SEMI), rgba(255, 255, 255, 140));
+            rp.text(pos2(lx, (ly + 8.0).min(lower.bottom() - 84.0)), Align2::LEFT_TOP, st_txt, fid(11.2, FONT_SEMI), st_color);
             // Bottom PRO banner
             let banner_h = 56.0;
             let banner = Rect::from_min_max(pos2(lower.left(), lower.bottom() - banner_h), lower.max);
@@ -1628,23 +1618,8 @@ pub fn render(app: &mut CroxApp, ui: &mut Ui, game_id: &str) {
             for action in actions {
                 match action {
                     ModAction::Toggle(mid, enabled) => {
-                        let mut name = String::new();
-                        let mut tier = 'B';
-                        if let Some(g) = app.state.find_game_mut(game_id) {
-                            if let Some(m) = g.mods.iter_mut().find(|m| m.id == mid) {
-                                if let ModKind::Toggle { enabled: e } = &mut m.kind {
-                                    *e = enabled;
-                                }
-                                name = if lang == crox_core::model::Language::Es { m.name_es.clone() } else { m.name_en.clone() };
-                                tier = m.tier;
-                            }
-                        }
-                        app.mark_dirty();
-                        app.cue(if enabled { AudioCue::Enable } else { AudioCue::Disable });
-                        app.notify(format!("{}: {}", name, if enabled { "ON" } else { "OFF" }), false);
-                        if enabled && tier == 'A' && app.state.settings.auto_highlights_enabled {
-                            app.trigger_clip_event(&game.title, &format!("{} — {}", game.title, name), 'A', vec![name]);
-                        }
+                        // Motor real: mismo camino verificado que en la vista compacta.
+                        app.set_mod_toggle(game_id, &mid, enabled);
                     }
                     ModAction::Numeric(mid, val) => {
                         let mut name = String::new();

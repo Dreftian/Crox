@@ -1,6 +1,6 @@
 # Crox — Landing oficial (React + JSX + Vite)
 
-Portada estática de **Crox 1.4.0**. Presenta la app con animaciones, capturas reales y el arte original de Crox Pro. **No es necesaria para ejecutar el binario Rust.**
+Portada estática de **Crox 1.5.0**. Presenta la app con animaciones, capturas reales y el arte original de Crox Pro. **No es necesaria para ejecutar el binario Rust.**
 
 ## Desarrollo
 
@@ -48,8 +48,8 @@ El workflow [`.github/workflows/pages.yml`](../.github/workflows/pages.yml) cons
 ## Enlaces
 
 - Repositorio: https://github.com/Dreftian/Crox
-- Instalador 1.4.0: https://github.com/Dreftian/Crox/releases/download/v1.4.0/Crox-Setup-1.4.0.exe
-- ZIP portable: https://github.com/Dreftian/Crox/releases/download/v1.4.0/Crox-1.4.0-portable-win64.zip
+- Instalador 1.4.0: https://github.com/Dreftian/Crox/releases/download/v1.5.0/Crox-Setup-1.5.0.exe
+- ZIP portable: https://github.com/Dreftian/Crox/releases/download/v1.4.0/Crox-1.5.0-portable-win64.zip
 - Landing (GitHub Pages): https://dreftian.github.io/Crox/
 
 ## Créditos

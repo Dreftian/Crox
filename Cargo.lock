@@ -311,7 +311,7 @@ checksum = "a31eee39dddec8330830986fcd7625edb5a24ec90ea038215273bbc3adb08ac6"
 
 [[package]]
 name = "crox-core"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
  "dirs",
  "serde",
@@ -320,7 +320,7 @@ dependencies = [
 
 [[package]]
 name = "crox-desktop"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
  "chrono",
  "crox-core",
@@ -332,7 +332,7 @@ dependencies = [
 
 [[package]]
 name = "crox-process"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
  "serde_json",
  "windows-sys 0.59.0",

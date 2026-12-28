@@ -1,0 +1,13 @@
+Salida de EnumProcessModulesEx(LIST_MODULES_ALL) sobre rerev2.exe PID 14140 (2026-12-28, 17:02 America/Lima). 120 módulos totales. Solo se listan los no pertenecientes a Windows ni al directorio del juego:
+C:\Program Files (x86)\Steam\gameoverlayrenderer.dll
+C:\Program Files (x86)\Steam\steamclient.dll
+C:\Program Files (x86)\Steam\vstdlib_s.dll
+C:\Program Files (x86)\Steam\tier0_s.dll
+C:\Program Files (x86)\Steam\steam.dll
+C:\Program Files (x86)\Steam\CSERHelper.dll
+C:\Users\Dreitz\AppData\Local\Wand\app-12.82.0\resources\app.asar.unpacked\static\unpacked\trainerlib\tophat_service_x86.dll
+\\?\C:\Users\Dreitz\AppData\Local\Wand\app-12.82.0\resources\app.asar.unpacked\static\unpacked\trainerlib\TrainerLibPlugin_x86.dll
+C:\Users\Dreitz\AppData\Roaming\Wand\App\trainers\Trainer_30628_64a1cd0bb2.dll
+\\?\C:\Users\Dreitz\AppData\Local\Wand\app-12.82.0\resources\app.asar.unpacked\static\unpacked\trainerlib\InputCapturePlugin_x86.dll
+C:\Users\Dreitz\AppData\Local\Wand\app-12.82.0\resources\app.asar.unpacked\static\unpacked\trainerlib\OverlayPlugin_x86.dll
+C:\ProgramData\obs-studio-hook\we-graphics-hook32.dll

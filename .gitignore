@@ -1,0 +1,24 @@
+# Rust build output
+/target/
+**/*.rs.bk
+
+# Release artifacts are published on GitHub Releases, not committed
+/dist/
+*.log
+
+# Web JSX landing
+/web/node_modules/
+/web/dist/
+/web/.vite/
+
+# Local tooling / OS
+.DS_Store
+Thumbs.db
+.env
+.env.*
+*.pem
+
+# Temporary research folders (never commit)
+/UsersDreitzAppDataLocalTempcrox_inspect/
+/wand_full/
+/.ptc-repl-*.js

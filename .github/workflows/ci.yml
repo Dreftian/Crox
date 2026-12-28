@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    name: Rust · tests y release (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: .
+      - name: Pruebas del workspace
+        run: cargo test --workspace --locked
+      - name: Compilación release
+        run: cargo build --workspace --release --locked
+
+  web:
+    name: Web JSX · build (Vite)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Instalar dependencias
+        run: npm ci
+      - name: Construir landing
+        run: npm run build
+      - name: Subir artefacto estático
+        uses: actions/upload-artifact@v4
+        with:
+          name: crox-landing-dist
+          path: web/dist

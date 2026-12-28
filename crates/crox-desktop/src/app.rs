@@ -1,0 +1,1151 @@
+use std::collections::HashSet;
+use std::time::{Duration, Instant};
+
+use chrono::Local;
+use crox_core::catalog::{curated_catalog, epic_game_from_scan, starter_mods_for, steam_game_from_scan};
+use crox_core::model::{
+    AppState, ClipEntry, Game, GameFeatures, Language, ModCategory, ModEntry, ModKind,
+    SessionRecord,
+};
+use crox_core::storage::{load_state, save_state, state_path};
+use crox_core::theme::ThemePalette;
+use crox_core::{SafeLocalBackend, TrainerBackend, WandTheme};
+use crox_process::{
+    discover_epic_games, discover_steam_games, discover_steam_manifests, find_running_by_name,
+    launch_executable, launch_steam_game, play_cue, read_system_telemetry, scan_capture_files,
+    scan_processes, AudioCue, CaptureFile, EpicGame, ProcessInfo, SteamGame, SystemTelemetry,
+};
+use egui::{Color32, CornerRadius, Stroke};
+
+use crate::remote_server::{local_lan_ip, RemoteCommand, RemoteModItem, RemoteServer, RemoteSnapshot};
+use crate::art::ArtCache;
+use crate::ui;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(dead_code)]
+pub enum Route {
+    Home,
+    Library,
+    Queue,
+    Game(String),
+    Maps,
+    Clips,
+    Overlay,
+    Processes,
+    Architecture,
+    Settings,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GameTab {
+    Customize,
+    Map,
+    Clips,
+    Tools,
+    Sessions,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LibraryFilter {
+    All,
+    Favorites,
+    Installed,
+    Running,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LibraryLayout {
+    Grid,
+    List,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SortOrder {
+    Rank,
+    Name,
+    MostPlayed,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SettingsSection {
+    General,
+    Personalization,
+    Highlights,
+    Sessions,
+    Accessibility,
+    Account,
+    Notifications,
+}
+
+pub struct ActiveSession {
+    pub game_id: String,
+    pub started_at: Instant,
+    pub started_label: String,
+}
+
+pub struct Toast {
+    pub text: String,
+    pub is_error: bool,
+    pub expires_at: Instant,
+}
+
+/// Result of one live reconciliation between installed storefront manifests and Crox's state.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct LibrarySync {
+    pub steam: usize,
+    pub epic: usize,
+    pub total: usize,
+    pub added: usize,
+    pub removed: usize,
+}
+
+const LIBRARY_ACCENTS: [[u8; 3]; 8] = [
+    [231, 255, 12], [65, 230, 239], [3, 245, 112], [255, 103, 10],
+    [148, 85, 253], [255, 143, 163], [56, 182, 255], [255, 192, 77],
+];
+
+/// Reconciles Crox's in-memory library with real Steam and Epic Games installs.
+/// - keeps profile edits/mods/favorites for titles that remain installed
+/// - adds newly installed titles automatically
+/// - removes titles that disappeared from both storefronts (custom .exe games are untouched)
+pub fn reconcile_library_state(state: &mut AppState, steam: &[SteamGame], epic: &[EpicGame]) -> LibrarySync {
+    let curated = curated_catalog();
+    let installed_steam: HashSet<u32> = steam.iter().map(|s| s.app_id).collect();
+    let installed_epic: HashSet<String> = epic.iter().map(|e| format!("epic:{}", e.app_name)).collect();
+    let before = state.games.len();
+    state.games.retain(|g| {
+        if g.id.starts_with("custom-") {
+            return true;
+        }
+        match (g.steam_app_id, g.external_id.as_deref()) {
+            (Some(id), _) => installed_steam.contains(&id),
+            (None, Some(ext)) => installed_epic.contains(ext),
+            _ => false,
+        }
+    });
+    let removed = before.saturating_sub(state.games.len());
+    // Preserve curated ordering on first sync, then append any other installed Steam titles.
+    let mut ordered: Vec<&SteamGame> = Vec::new();
+    for cg in curated.iter() {
+        if let Some(id) = cg.steam_app_id {
+            if let Some(sg) = steam.iter().find(|s| s.app_id == id) {
+                ordered.push(sg);
+            }
+        }
+    }
+    for sg in steam {
+        if !ordered.iter().any(|s| s.app_id == sg.app_id) {
+            ordered.push(sg);
+        }
+    }
+
+    let mut added = 0usize;
+    for (i, sg) in ordered.iter().enumerate() {
+        if let Some(g) = state.games.iter_mut().find(|g| g.steam_app_id == Some(sg.app_id)) {
+            // Profiles saved by older releases carry placeholder mods: upgrade curated titles
+            // to the real trainer metadata while preserving user-made mods and toggle values.
+            crox_core::real_trainers::merge_real_mods_into_game(g, sg.app_id);
+            g.platform = "Steam".into();
+            g.install_dir = Some(sg.install_dir.to_string_lossy().to_string());
+            g.size_bytes = sg.size_bytes;
+            if !sg.exe_name.is_empty() {
+                g.exe_name = sg.exe_name.clone();
+            }
+            if let Some(ep) = &sg.exe_path {
+                g.custom_exe_path = Some(ep.to_string_lossy().to_string());
+                g.verified = ep.is_file();
+            }
+            if !sg.build_id.is_empty() {
+                g.version = format!("build {}", sg.build_id);
+            }
+        } else {
+            let accent = LIBRARY_ACCENTS[(i + state.games.len()) % LIBRARY_ACCENTS.len()];
+            let new_game = steam_game_from_scan(
+                &curated,
+                sg.app_id,
+                &sg.name,
+                &sg.install_dir.to_string_lossy(),
+                &sg.exe_name,
+                sg.exe_path.as_ref().map(|p| p.to_string_lossy()).as_deref(),
+                sg.size_bytes,
+                &sg.build_id,
+                accent,
+            );
+            state.games.push(new_game);
+            added += 1;
+        }
+    }
+
+    for (i, eg) in epic.iter().enumerate() {
+        let ext_id = format!("epic:{}", eg.app_name);
+        if let Some(g) = state.games.iter_mut().find(|g| g.external_id.as_deref() == Some(ext_id.as_str())) {
+            g.platform = "Epic Games".into();
+            g.title = eg.display_name.clone();
+            g.install_dir = Some(eg.install_dir.to_string_lossy().to_string());
+            g.size_bytes = eg.size_bytes;
+            if !eg.exe_name.is_empty() {
+                g.exe_name = eg.exe_name.clone();
+            }
+            if let Some(ep) = &eg.exe_path {
+                g.custom_exe_path = Some(ep.to_string_lossy().to_string());
+                g.verified = ep.is_file();
+            }
+            if !eg.version.is_empty() {
+                g.version = eg.version.clone();
+            }
+        } else {
+            let accent = LIBRARY_ACCENTS[(i + state.games.len() + 3) % LIBRARY_ACCENTS.len()];
+            let new_game = epic_game_from_scan(
+                &eg.app_name,
+                &eg.display_name,
+                &eg.install_dir.to_string_lossy(),
+                &eg.exe_name,
+                eg.exe_path.as_ref().map(|p| p.to_string_lossy()).as_deref(),
+                eg.size_bytes,
+                &eg.version,
+                accent,
+            );
+            state.games.push(new_game);
+            added += 1;
+        }
+    }
+
+    // Pins are pruned only after the current library is known, so pins belonging to
+    // games that are present on disk survive the very first scan.
+    let live_ids: HashSet<String> = state.games.iter().map(|g| g.id.clone()).collect();
+    state.map_pins.retain(|p| live_ids.contains(&p.game_id));
+
+    LibrarySync {
+        steam: steam.len(),
+        epic: epic.len(),
+        total: steam.len() + epic.len(),
+        added,
+        removed,
+    }
+}
+
+pub struct CroxApp {
+    pub state: AppState,
+    pub art: ArtCache,
+    pub backend: SafeLocalBackend,
+    pub route: Route,
+    pub game_tab: GameTab,
+    pub history: Vec<Route>,
+    pub history_idx: usize,
+    pub hero_index: usize,
+    /// One-shot horizontal scroll target for the home hero carousel (pixels).
+    pub hero_scroll_to: Option<f32>,
+    /// Current animated hero offset and the animation envelope (from, to, start).
+    pub hero_offset: f32,
+    pub hero_anim_from: f32,
+    pub hero_anim_to: f32,
+    pub hero_anim_started: Option<Instant>,
+    /// Wand-style command palette opened from the top bar search pill.
+    pub show_search_overlay: bool,
+    pub search_selected: usize,
+    /// Fade-in timestamp used when switching routes (respects animation settings).
+    pub route_fade_started: Instant,
+    pub search_query: String,
+    pub process_search: String,
+    pub library_filter: LibraryFilter,
+    pub library_layout: LibraryLayout,
+    pub sort_order: SortOrder,
+    pub selected_category: Option<ModCategory>,
+    pub pinned_only: bool,
+    pub selected_map_game: String,
+    pub selected_pin_id: Option<String>,
+    pub map_add_mode: bool,
+    pub new_pin_label: String,
+    pub new_pin_cat: String,
+    pub new_pin_notes: String,
+    pub clip_tier_filter: Option<char>,
+    pub capture_files: Vec<CaptureFile>,
+    pub active_session: Option<ActiveSession>,
+    pub capturing_hotkey: Option<(String, String)>,
+    pub game_mod_search: String,
+    pub custom_exe_draft: String,
+    pub new_game_title: String,
+    pub new_game_exe: String,
+    pub new_game_path: String,
+    pub new_mod_name: String,
+    pub new_mod_hotkey: String,
+    pub new_mod_cat: ModCategory,
+    pub new_mod_is_numeric: bool,
+    pub show_add_mod_modal: bool,
+    pub show_remote_modal: bool,
+    pub show_add_game_modal: bool,
+    pub show_pro_modal: bool,
+    pub show_profile_menu: bool,
+    pub show_settings_overlay: bool,
+    pub settings_section: SettingsSection,
+    pub store_appid: Option<u32>,
+    pub remote_server: Option<RemoteServer>,
+    pub lan_ip: String,
+    pub processes: Vec<ProcessInfo>,
+    pub telemetry: SystemTelemetry,
+    pub steam_count: usize,
+    pub last_scan: Instant,
+    pub last_library_check: Instant,
+    pub toast: Option<Toast>,
+    pub dirty: bool,
+    pub last_save: Instant,
+    pub applied_theme: Option<WandTheme>,
+}
+
+impl CroxApp {
+    pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
+        ui::install_fonts(&cc.egui_ctx);
+        let mut state = load_state();
+        let initial_sync = reconcile_library_state(&mut state, &discover_steam_games(), &discover_epic_games());
+        let steam_count = initial_sync.total;
+        let capture_files = scan_capture_files(&state.settings.capture_folder);
+        let selected_map_game = state
+            .games
+            .iter()
+            .find(|g| g.features.map)
+            .map(|g| g.id.clone())
+            .unwrap_or_default();
+        let processes = scan_processes();
+        let telemetry = read_system_telemetry();
+        let initial_theme = state.settings.theme;
+        let lan_ip = local_lan_ip();
+        let art = ArtCache::load(&cc.egui_ctx);
+        let mut app = Self {
+            state,
+            art,
+            backend: SafeLocalBackend::default(),
+            route: Route::Home,
+            game_tab: GameTab::Customize,
+            history: vec![Route::Home],
+            history_idx: 0,
+            hero_index: 0,
+            hero_scroll_to: None,
+            hero_offset: 0.0,
+            hero_anim_from: 0.0,
+            hero_anim_to: 0.0,
+            hero_anim_started: None,
+            show_search_overlay: false,
+            search_selected: 0,
+            route_fade_started: Instant::now(),
+            search_query: String::new(),
+            process_search: String::new(),
+            library_filter: LibraryFilter::All,
+            library_layout: LibraryLayout::Grid,
+            sort_order: SortOrder::Rank,
+            selected_category: None,
+            pinned_only: false,
+            selected_map_game,
+            selected_pin_id: None,
+            map_add_mode: false,
+            new_pin_label: String::new(),
+            new_pin_cat: "Punto clave".into(),
+            new_pin_notes: String::new(),
+            clip_tier_filter: None,
+            capture_files,
+            active_session: None,
+            capturing_hotkey: None,
+            game_mod_search: String::new(),
+            custom_exe_draft: String::new(),
+            new_game_title: String::new(),
+            new_game_exe: String::new(),
+            new_game_path: String::new(),
+            new_mod_name: String::new(),
+            new_mod_hotkey: "F6".into(),
+            new_mod_cat: ModCategory::Player,
+            new_mod_is_numeric: false,
+            show_add_mod_modal: false,
+            show_remote_modal: false,
+            show_add_game_modal: false,
+            show_pro_modal: false,
+            show_profile_menu: false,
+            show_settings_overlay: false,
+            settings_section: SettingsSection::General,
+            store_appid: None,
+            remote_server: None,
+            lan_ip,
+            processes,
+            telemetry,
+            steam_count,
+            last_scan: Instant::now(),
+            last_library_check: Instant::now(),
+            toast: None,
+            dirty: true,
+            last_save: Instant::now(),
+            applied_theme: None,
+        };
+        app.apply_theme(&cc.egui_ctx, initial_theme);
+        if app.state.settings.remote_server_enabled {
+            app.start_remote_server();
+        }
+        app
+    }
+
+    pub fn rescan_steam(&mut self) {
+        let steam = discover_steam_games();
+        let epic = discover_epic_games();
+        let sync = reconcile_library_state(&mut self.state, &steam, &epic);
+        self.steam_count = sync.total;
+        self.fix_selection_after_library_change();
+        self.last_library_check = Instant::now();
+        self.mark_dirty();
+        self.cue(AudioCue::Execute);
+        self.notify(
+            format!("Biblioteca escaneada: {} juegos instalados ({} Steam · {} Epic).", sync.total, sync.steam, sync.epic),
+            false,
+        );
+    }
+
+    fn fix_selection_after_library_change(&mut self) {
+        if self.selected_map_game.is_empty() || self.state.find_game(&self.selected_map_game).is_none() {
+            self.selected_map_game = self.state.games.iter().find(|g| g.features.map).map(|g| g.id.clone()).unwrap_or_default();
+        }
+        if let Route::Game(ref id) = self.route.clone() {
+            if self.state.find_game(id).is_none() {
+                self.route = Route::Home;
+                self.history.push(Route::Home);
+                self.history_idx = self.history.len() - 1;
+            }
+        }
+        if self.store_appid.is_some() {
+            if let Some(app_id) = self.store_appid {
+                if self.state.games.iter().any(|g| g.steam_app_id == Some(app_id)) {
+                    self.store_appid = None;
+                }
+            }
+        }
+    }
+
+    /// Cheap periodic watcher: manifest files only; a full exe scan runs only when the set changes.
+    fn refresh_library_if_changed(&mut self) {
+        let manifests = discover_steam_manifests();
+        let epic = discover_epic_games();
+        let installed_steam: HashSet<u32> = manifests.iter().map(|s| s.app_id).collect();
+        let current_steam: HashSet<u32> = self.state.games.iter().filter_map(|g| g.steam_app_id).collect();
+        let installed_epic: HashSet<String> = epic.iter().map(|e| format!("epic:{}", e.app_name)).collect();
+        let current_epic: HashSet<String> = self.state.games.iter().filter_map(|g| g.external_id.clone()).collect();
+        if installed_steam != current_steam || installed_epic != current_epic {
+            let steam = discover_steam_games();
+            let sync = reconcile_library_state(&mut self.state, &steam, &epic);
+            self.steam_count = sync.total;
+            self.fix_selection_after_library_change();
+            self.mark_dirty();
+            if sync.added > 0 || sync.removed > 0 {
+                self.cue(if sync.added > 0 { AudioCue::Enable } else { AudioCue::Disable });
+                self.notify(
+                    format!("Biblioteca actualizada: {} juegos ({} añadidos, {} retirados).", sync.total, sync.added, sync.removed),
+                    false,
+                );
+            }
+        }
+    }
+
+    /// Owned titles open their detail view; unowned featured games open the store preview modal.
+    pub fn open_store_or_game(&mut self, app_id: u32) {
+        if let Some(game) = self.state.games.iter().find(|g| g.steam_app_id == Some(app_id)) {
+            let id = game.id.clone();
+            self.navigate(Route::Game(id));
+        } else {
+            self.store_appid = Some(app_id);
+        }
+    }
+
+    pub fn refresh_captures(&mut self) {
+        self.capture_files = scan_capture_files(&self.state.settings.capture_folder);
+    }
+
+    pub fn cue(&self, cue: AudioCue) {
+        play_cue(self.state.settings.sound_pack.label(), cue, self.state.settings.sound_enabled);
+    }
+
+    pub fn palette(&self) -> ThemePalette {
+        self.state.settings.theme.palette()
+    }
+
+    pub fn layout(&self, ctx: &egui::Context) -> ui::LayoutProfile {
+        let s = ctx.screen_rect();
+        ui::layout_profile(s.width(), s.height())
+    }
+
+    /// True when Wand-style transitions are allowed (Personalización → Efectos y animaciones,
+    /// also honours Accesibilidad → Reducir movimiento).
+    pub fn motion_enabled(&self) -> bool {
+        self.state.settings.animations_enabled && !self.state.settings.reduce_motion
+    }
+
+    pub fn animate_hero_to(&mut self, offset: f32) {
+        if self.motion_enabled() {
+            self.hero_anim_from = self.hero_offset;
+            self.hero_anim_to = offset;
+            self.hero_anim_started = Some(Instant::now());
+        } else {
+            self.hero_anim_started = None;
+            self.hero_offset = offset;
+            self.hero_scroll_to = Some(offset);
+        }
+    }
+
+    pub fn lang(&self) -> Language {
+        self.state.settings.language
+    }
+
+    pub fn c(rgb: [u8; 3]) -> Color32 {
+        Color32::from_rgb(rgb[0], rgb[1], rgb[2])
+    }
+
+    pub fn apply_theme(&mut self, ctx: &egui::Context, theme: WandTheme) {
+        let p = theme.palette();
+        let mut v = if p.is_light { egui::Visuals::light() } else { egui::Visuals::dark() };
+        v.panel_fill = Self::c(p.canvas);
+        v.window_fill = Self::c(p.surface);
+        v.faint_bg_color = Self::c(p.surface_alt);
+        v.extreme_bg_color = Self::c(p.canvas);
+        v.override_text_color = Some(Self::c(p.text_primary));
+        v.selection.bg_fill = Self::c(p.accent_soft);
+        v.selection.stroke = Stroke::new(1.0_f32, Self::c(p.accent));
+        v.window_stroke = Stroke::new(1.0_f32, Self::c(p.border));
+        v.window_corner_radius = CornerRadius::same(12);
+        v.widgets.noninteractive.bg_fill = Self::c(p.surface);
+        v.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, Self::c(p.border));
+        v.widgets.noninteractive.fg_stroke = Stroke::new(1.0_f32, Self::c(p.text_primary));
+        v.widgets.inactive.bg_fill = Self::c(p.surface_alt);
+        v.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, Self::c(p.border));
+        v.widgets.inactive.corner_radius = CornerRadius::same(8);
+        v.widgets.inactive.fg_stroke = Stroke::new(1.0_f32, Self::c(p.text_primary));
+        v.widgets.hovered.bg_fill = Self::c(p.surface_hover);
+        v.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, Self::c(p.accent));
+        v.widgets.hovered.corner_radius = CornerRadius::same(8);
+        v.widgets.active.bg_fill = Self::c(p.accent_soft);
+        v.widgets.active.bg_stroke = Stroke::new(1.0_f32, Self::c(p.accent));
+        ctx.set_visuals(v);
+
+        let mut style = (*ctx.style()).clone();
+        style.spacing.item_spacing = egui::vec2(8.0, 8.0);
+        style.spacing.button_padding = egui::vec2(12.0, 6.0);
+        ctx.set_style(style);
+        self.applied_theme = Some(theme);
+    }
+
+    pub fn navigate(&mut self, next: Route) {
+        if self.route == next {
+            return;
+        }
+        if let Route::Game(ref id) = next {
+            if let Some(g) = self.state.find_game(id) {
+                self.custom_exe_draft = g.custom_exe_path.clone().unwrap_or_default();
+            }
+            self.selected_category = None;
+            self.pinned_only = false;
+            self.game_tab = GameTab::Customize;
+            self.game_mod_search.clear();
+        }
+        if matches!(next, Route::Clips) {
+            self.refresh_captures();
+        }
+        self.history.truncate(self.history_idx + 1);
+        self.history.push(next.clone());
+        self.history_idx = self.history.len() - 1;
+        self.show_search_overlay = false;
+        self.search_query.clear();
+        self.search_selected = 0;
+        self.route_fade_started = Instant::now();
+        self.route = next;
+    }
+
+    pub fn go_back(&mut self) {
+        if self.history_idx > 0 {
+            self.history_idx -= 1;
+            self.route = self.history[self.history_idx].clone();
+            self.show_search_overlay = false;
+            self.route_fade_started = Instant::now();
+        }
+    }
+
+    pub fn go_forward(&mut self) {
+        if self.history_idx + 1 < self.history.len() {
+            self.history_idx += 1;
+            self.route = self.history[self.history_idx].clone();
+        }
+    }
+
+    pub fn notify(&mut self, text: impl Into<String>, is_error: bool) {
+        // Errores siempre visibles; avisos informativos respetan el interruptor de Notificaciones.
+        if !is_error && !self.state.settings.notifications_enabled {
+            return;
+        }
+        if is_error { self.cue(AudioCue::Error); }
+        self.toast = Some(Toast {
+            text: text.into(),
+            is_error,
+            expires_at: Instant::now() + Duration::from_secs(4),
+        });
+    }
+
+    pub fn mark_dirty(&mut self) {
+        self.dirty = true;
+    }
+
+    pub fn refresh_processes(&mut self) {
+        self.processes = scan_processes();
+        self.telemetry = read_system_telemetry();
+        self.last_scan = Instant::now();
+    }
+
+    pub fn running_pid_for(&self, exe_name: &str) -> Option<u32> {
+        find_running_by_name(&self.processes, exe_name).map(|p| p.pid)
+    }
+
+    pub fn active_game_for_remote(&self) -> Option<&Game> {
+        if let Some(ref s) = self.active_session {
+            return self.state.find_game(&s.game_id);
+        }
+        if let Route::Game(ref id) = self.route {
+            return self.state.find_game(id);
+        }
+        self.state.games.first()
+    }
+
+    pub fn build_remote_snapshot(&self) -> RemoteSnapshot {
+        let Some(g) = self.active_game_for_remote() else {
+            return RemoteSnapshot { pin: self.state.settings.remote_pin.clone(), ..Default::default() };
+        };
+        RemoteSnapshot {
+            pin: self.state.settings.remote_pin.clone(),
+            game_id: g.id.clone(),
+            game_title: g.title.clone(),
+            mods: g.mods.iter().map(|m| RemoteModItem {
+                id: m.id.clone(),
+                name: m.name_es.clone(),
+                hotkey: m.hotkey.clone(),
+                kind: match m.kind {
+                    ModKind::Toggle { .. } => "Toggle".into(),
+                    ModKind::Numeric { .. } => "Slider".into(),
+                    ModKind::Action { .. } => "Action".into(),
+                },
+                enabled: matches!(m.kind, ModKind::Toggle { enabled: true }),
+            }).collect(),
+        }
+    }
+
+    pub fn start_remote_server(&mut self) {
+        if self.remote_server.is_some() { return; }
+        let snap = self.build_remote_snapshot();
+        match RemoteServer::start(self.state.settings.remote_port, snap) {
+            Ok(srv) => {
+                self.remote_server = Some(srv);
+                self.state.settings.remote_server_enabled = true;
+                self.mark_dirty();
+                self.cue(AudioCue::Enable);
+                self.notify(format!("Servidor Remoto activo en http://{}:{}", self.lan_ip, self.state.settings.remote_port), false);
+            }
+            Err(e) => {
+                self.state.settings.remote_server_enabled = false;
+                self.notify(e, true);
+            }
+        }
+    }
+
+    pub fn stop_remote_server(&mut self) {
+        if let Some(srv) = self.remote_server.take() {
+            srv.stop();
+        }
+        self.state.settings.remote_server_enabled = false;
+        self.mark_dirty();
+        self.cue(AudioCue::Disable);
+        self.notify("Servidor Remoto detenido.", false);
+    }
+
+    pub fn start_session(&mut self, game_id: &str) {
+        let Some(game) = self.state.find_game(game_id).cloned() else { return };
+        let mut pid = self.running_pid_for(&game.exe_name);
+        let mut launched_via = String::new();
+        if pid.is_none() {
+            if let Some(app_id) = game.steam_app_id {
+                if launch_steam_game(app_id).is_ok() {
+                    launched_via = format!("Steam (AppID {app_id})");
+                }
+            } else if let Some(path) = game.custom_exe_path.as_deref() {
+                if !path.trim().is_empty() {
+                    match launch_executable(path) {
+                        Ok(spawned_pid) => {
+                            pid = Some(spawned_pid);
+                            launched_via = format!(".exe (PID {spawned_pid})");
+                        }
+                        Err(e) => {
+                            self.notify(e, true);
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+        let _ = self.backend.attach(&game.id, pid);
+        let label = Local::now().format("%Y-%m-%d %H:%M").to_string();
+        if let Some(g) = self.state.find_game_mut(&game.id) {
+            g.last_played = Some(label.clone());
+        }
+        self.active_session = Some(ActiveSession {
+            game_id: game.id.clone(),
+            started_at: Instant::now(),
+            started_label: label,
+        });
+        self.mark_dirty();
+        self.cue(AudioCue::Execute);
+        let msg = if !launched_via.is_empty() {
+            format!("Lanzando {} vía {}", game.title, launched_via)
+        } else if let Some(p) = pid {
+            format!("Conectado en solo lectura a {} (PID {p})", game.title)
+        } else {
+            format!("Sesión activa (modo seguro): {}", game.title)
+        };
+        self.notify(msg, false);
+    }
+
+    pub fn stop_session(&mut self) {
+        let Some(sess) = self.active_session.take() else { return };
+        let elapsed = sess.started_at.elapsed().as_secs();
+        self.backend.detach();
+        let mut mods_used = 0;
+        let mut game_title = sess.game_id.clone();
+        if let Some(g) = self.state.find_game_mut(&sess.game_id) {
+            game_title = g.title.clone();
+            mods_used = g.active_mods_count();
+            g.total_play_minutes += (elapsed / 60).max(if elapsed > 10 { 1 } else { 0 });
+        }
+        self.state.sessions.insert(0, SessionRecord {
+            game_id: sess.game_id,
+            game_title: game_title.clone(),
+            started_at: sess.started_label,
+            duration_secs: elapsed,
+            mods_used,
+        });
+        self.state.sessions.truncate(80);
+        self.mark_dirty();
+        self.cue(AudioCue::Disable);
+        self.notify(format!("Sesión guardada: {game_title} ({elapsed}s)"), false);
+    }
+
+    pub fn trigger_clip_event(&mut self, game_title: &str, event_label: &str, tier: char, active_mods: Vec<String>) {
+        self.state.clips.insert(0, ClipEntry {
+            id: format!("c-{}", Local::now().timestamp_millis()),
+            game_title: game_title.to_string(),
+            event_label: event_label.to_string(),
+            tier,
+            duration_secs: 20,
+            created_at: Local::now().format("%Y-%m-%d %H:%M").to_string(),
+            active_mods,
+            favorite: false,
+        });
+        self.state.clips.truncate(120);
+        self.mark_dirty();
+    }
+
+    pub fn add_custom_game(&mut self) {
+        let title = self.new_game_title.trim().to_string();
+        if title.is_empty() {
+            self.notify("Introduce un nombre para el juego.", true);
+            return;
+        }
+        let exe_from_path = std::path::Path::new(self.new_game_path.trim())
+            .file_name().and_then(|n| n.to_str()).map(|s| s.to_string());
+        let exe_name = if !self.new_game_exe.trim().is_empty() {
+            self.new_game_exe.trim().to_string()
+        } else {
+            exe_from_path.unwrap_or_else(|| "game.exe".to_string())
+        };
+        let id = format!("custom-{}", Local::now().timestamp_millis() % 10_000_000);
+        let custom_exe_path = if self.new_game_path.trim().is_empty() { None } else { Some(self.new_game_path.trim().to_string()) };
+        let accent = self.palette().accent;
+        let g = Game {
+            id: id.clone(),
+            title: title.clone(),
+            platform: "Custom .exe".into(),
+            genre: "Local".into(),
+            exe_name,
+            custom_exe_path,
+            steam_app_id: None,
+            external_id: None,
+            install_dir: None,
+            size_bytes: 0,
+            last_played: None,
+            verified: false,
+            version: "local".into(),
+            creator: "Usuario".into(),
+            updated_at: Local::now().format("%Y-%m-%d").to_string(),
+            players_label: "Personalizado".into(),
+            accent_rgb: accent,
+            favorite: true,
+            followed: false,
+            supported: true,
+            autoclip_score: 0,
+            autoclip_rank: None,
+            total_play_minutes: 0,
+            notes_es: "Juego añadido localmente por el usuario.".into(),
+            notes_en: "Locally added custom game.".into(),
+            features: GameFeatures { customize: true, map: true, guide: false, clips: true, teleport: false },
+            mods: starter_mods_for(&id),
+        };
+        self.state.games.insert(0, g);
+        self.new_game_title.clear();
+        self.new_game_exe.clear();
+        self.new_game_path.clear();
+        self.show_add_game_modal = false;
+        self.mark_dirty();
+        self.navigate(Route::Game(id));
+        self.notify(format!("Juego añadido: {title}"), false);
+    }
+
+    pub fn add_custom_mod(&mut self, game_id: &str) {
+        let name = self.new_mod_name.trim().to_string();
+        if name.is_empty() {
+            self.notify("Escribe un nombre para el mod.", true);
+            return;
+        }
+        let mid = format!("mod-{}", Local::now().timestamp_millis() % 10_000_000);
+        let hk = if self.new_mod_hotkey.trim().is_empty() { "—".into() } else { self.new_mod_hotkey.trim().to_string() };
+        let kind = if self.new_mod_is_numeric {
+            ModKind::Numeric { value: 1.0, min: 0.0, max: 10.0, step: 0.5, unit: "x".into() }
+        } else {
+            ModKind::Toggle { enabled: false }
+        };
+        if let Some(g) = self.state.find_game_mut(game_id) {
+            g.mods.push(ModEntry {
+                id: mid,
+                name_es: name.clone(),
+                name_en: name.clone(),
+                description_es: "Control personalizado creado por ti.".into(),
+                description_en: "Custom control created by you.".into(),
+                category: self.new_mod_cat,
+                hotkey: hk,
+                pinned: true,
+                tier: 'B',
+                kind,
+            });
+            self.new_mod_name.clear();
+            self.show_add_mod_modal = false;
+            self.mark_dirty();
+            self.cue(AudioCue::Enable);
+            self.notify(format!("Mod añadido: {name}"), false);
+        }
+    }
+
+    fn poll_remote(&mut self) {
+        let cmds = match &self.remote_server {
+            Some(srv) => srv.poll_commands(),
+            None => return,
+        };
+        let mut updated = false;
+        for cmd in cmds {
+            match cmd {
+                RemoteCommand::ToggleMod { game_id, mod_id } => {
+                    let mut msg = None;
+                    let mut was_on = false;
+                    if let Some(g) = self.state.find_game_mut(&game_id) {
+                        if let Some(m) = g.mods.iter_mut().find(|m| m.id == mod_id) {
+                            match &mut m.kind {
+                                ModKind::Toggle { enabled } => {
+                                    *enabled = !*enabled;
+                                    was_on = *enabled;
+                                    msg = Some(format!("[Remoto] {}: {}", m.name_es, if *enabled { "ON" } else { "OFF" }));
+                                }
+                                ModKind::Action { count, last_triggered } => {
+                                    *count += 1;
+                                    *last_triggered = Some(Local::now().format("%H:%M:%S").to_string());
+                                    was_on = true;
+                                    msg = Some(format!("[Remoto] {} (#{})", m.name_es, count));
+                                }
+                                _ => {}
+                            }
+                        }
+                    }
+                    if let Some(t) = msg {
+                        self.cue(if was_on { AudioCue::Enable } else { AudioCue::Disable });
+                        self.notify(t, false);
+                        updated = true;
+                    }
+                }
+            }
+        }
+        if updated { self.mark_dirty(); }
+        let snap = self.build_remote_snapshot();
+        if let Some(ref srv) = self.remote_server {
+            srv.update_snapshot(snap);
+        }
+    }
+
+    fn handle_hotkeys(&mut self, ctx: &egui::Context) {
+        if let Some((game_id, mod_id)) = self.capturing_hotkey.clone() {
+            let pressed = ctx.input(|i| {
+                i.events.iter().find_map(|ev| match ev {
+                    egui::Event::Key { key, pressed: true, .. } => Some(*key),
+                    _ => None,
+                })
+            });
+            if let Some(key) = pressed {
+                if key == egui::Key::Escape {
+                    self.capturing_hotkey = None;
+                    self.notify("Asignación cancelada", false);
+                } else {
+                    let label = format!("{key:?}");
+                    if let Some(g) = self.state.find_game_mut(&game_id) {
+                        if let Some(m) = g.mods.iter_mut().find(|m| m.id == mod_id) {
+                            m.hotkey = label.clone();
+                        }
+                    }
+                    self.capturing_hotkey = None;
+                    self.mark_dirty();
+                    self.cue(AudioCue::Enable);
+                    self.notify(format!("Atajo asignado: {label}"), false);
+                }
+            }
+            return;
+        }
+
+        if !self.state.settings.hotkeys_enabled || ctx.wants_keyboard_input() {
+            return;
+        }
+
+        if ctx.input(|i| i.modifiers.alt && i.key_pressed(egui::Key::O)) {
+            self.state.settings.overlay_window_open = !self.state.settings.overlay_window_open;
+            self.cue(AudioCue::Execute);
+            self.mark_dirty();
+        }
+
+        if let Route::Game(ref game_id) = self.route.clone() {
+            let keys = [
+                (egui::Key::F1, "F1"), (egui::Key::F2, "F2"), (egui::Key::F3, "F3"),
+                (egui::Key::F4, "F4"), (egui::Key::F5, "F5"), (egui::Key::F6, "F6"),
+                (egui::Key::F7, "F7"), (egui::Key::F8, "F8"), (egui::Key::F9, "F9"),
+            ];
+            for (key, name) in keys {
+                if ctx.input(|i| i.key_pressed(key)) {
+                    let mut toggled = None;
+                    if let Some(g) = self.state.find_game_mut(game_id) {
+                        if let Some(m) = g.mods.iter_mut().find(|m| m.hotkey == name) {
+                            if let ModKind::Toggle { enabled } = &mut m.kind {
+                                *enabled = !*enabled;
+                                toggled = Some((m.name_es.clone(), *enabled));
+                            }
+                        }
+                    }
+                    if let Some((mn, en)) = toggled {
+                        self.cue(if en { AudioCue::Enable } else { AudioCue::Disable });
+                        self.mark_dirty();
+                        self.notify(format!("{mn}: {}", if en { "ON" } else { "OFF" }), false);
+                    }
+                }
+            }
+        }
+    }
+
+    pub fn config_path_display(&self) -> String {
+        state_path().display().to_string()
+    }
+}
+
+impl eframe::App for CroxApp {
+    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        let wanted_zoom = if self.state.settings.large_text { 1.15_f32 } else { 1.0_f32 };
+        if (ctx.zoom_factor() - wanted_zoom).abs() > 0.001 {
+            ctx.set_zoom_factor(wanted_zoom);
+        }
+        if self.applied_theme != Some(self.state.settings.theme) {
+            self.apply_theme(ctx, self.state.settings.theme);
+        }
+
+        if self.last_scan.elapsed() >= Duration::from_secs(4) {
+            self.refresh_processes();
+        }
+
+        if self.last_library_check.elapsed() >= Duration::from_secs(6) {
+            self.last_library_check = Instant::now();
+            self.refresh_library_if_changed();
+        }
+
+        self.poll_remote();
+
+        if self.dirty && self.last_save.elapsed() >= Duration::from_millis(800) {
+            if save_state(&self.state).is_ok() {
+                self.dirty = false;
+                self.last_save = Instant::now();
+            }
+        }
+
+        self.handle_hotkeys(ctx);
+
+        if self.active_session.is_some() || self.remote_server.is_some() {
+            ctx.request_repaint_after(Duration::from_millis(450));
+        }
+
+        if matches!(self.route, Route::Game(_)) {
+            ui::game_detail::paint_background(self, ctx);
+        }
+
+        ui::topbar::render(self, ctx);
+        ui::sidebar::render(self, ctx);
+
+        let p = self.palette();
+        let is_home = self.route == Route::Home;
+        let is_game = matches!(self.route, Route::Game(_));
+        egui::CentralPanel::default()
+            .frame(
+                egui::Frame::new()
+                    .fill(if is_game { egui::Color32::TRANSPARENT } else { Self::c(p.canvas) })
+                    .inner_margin(egui::Margin::same(if is_home || is_game { 0 } else { 20 })),
+            )
+            .show(ctx, |ui| {
+                egui::ScrollArea::vertical()
+                    .id_salt("crox_main_scroll")
+                    .scroll_bar_visibility(if is_home || is_game {
+                        egui::scroll_area::ScrollBarVisibility::AlwaysHidden
+                    } else {
+                        egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded
+                    })
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                    match self.route.clone() {
+                        Route::Home => ui::home::render(self, ui),
+                        Route::Library => ui::library::render(self, ui),
+                        Route::Queue => ui::queue::render(self, ui),
+                        Route::Game(id) => ui::game_detail::render(self, ui, &id),
+                        Route::Maps => ui::maps::render(self, ui),
+                        Route::Clips => ui::clips::render(self, ui),
+                        Route::Overlay => ui::overlay::render(self, ui),
+                        Route::Processes => ui::processes::render(self, ui),
+                        Route::Architecture => ui::architecture::render(self, ui),
+                        Route::Settings => ui::settings::render(self, ui),
+                    }
+                });
+            });
+
+        if self.state.settings.focus_dot_enabled {
+            ui::overlay::paint_focus_dot(self, ctx);
+        }
+
+        // Fade-through transition between routes (can be disabled in Personalización or
+        // Accesibilidad → Reducir movimiento).
+        if self.motion_enabled() {
+            let t = (self.route_fade_started.elapsed().as_secs_f32() / 0.20).min(1.0);
+            if t < 1.0 {
+                let a = ((1.0 - t).powi(2) * 130.0) as u8;
+                ctx.layer_painter(egui::LayerId::new(egui::Order::Middle, egui::Id::new("crox_route_fade")))
+                    .rect_filled(ctx.screen_rect(), 0.0, egui::Color32::from_black_alpha(a));
+                ctx.request_repaint();
+            }
+        }
+
+        // Real separate always-on-top floating Overlay HUD window!
+        if self.state.settings.overlay_window_open {
+            ui::overlay::render_floating_hud(self, ctx);
+        }
+
+        ui::topbar::render_modals(self, ctx);
+
+        if let Some(toast) = &self.toast {
+            if Instant::now() < toast.expires_at {
+                let p = self.palette();
+                let border = if toast.is_error { Self::c(p.danger) } else { Self::c(p.accent) };
+                egui::Area::new(egui::Id::new("crox_toast"))
+                    .anchor(egui::Align2::RIGHT_BOTTOM, egui::vec2(-20.0, -20.0))
+                    .order(egui::Order::Tooltip)
+                    .show(ctx, |ui| {
+                        ui.set_max_width(380.0);
+                        egui::Frame::new()
+                            .fill(Self::c(p.surface_alt))
+                            .stroke(Stroke::new(1.2_f32, border))
+                            .corner_radius(CornerRadius::same(10))
+                            .inner_margin(egui::Margin::symmetric(14, 10))
+                            .show(ui, |ui| {
+                                ui.set_max_width(352.0);
+                                ui.add(egui::Label::new(egui::RichText::new(&toast.text).color(Self::c(p.text_primary)).size(13.0)).wrap());
+                            });
+                    });
+            } else {
+                self.toast = None;
+            }
+        }
+    }
+
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        if let Some(ref srv) = self.remote_server {
+            srv.stop();
+        }
+        let _ = save_state(&self.state);
+    }
+}
+
+#[cfg(test)]
+mod library_tests {
+    use super::*;
+    use crox_core::catalog::default_state;
+    use std::path::PathBuf;
+
+    fn sg(app_id: u32, name: &str) -> SteamGame {
+        SteamGame {
+            app_id,
+            name: name.into(),
+            install_dir: PathBuf::from(format!("C:/Fake/Steam/{app_id}")),
+            exe_name: format!("{app_id}.exe"),
+            exe_path: None,
+            size_bytes: 1234,
+            build_id: "999".into(),
+        }
+    }
+
+    fn eg(name: &str) -> EpicGame {
+        EpicGame {
+            app_name: name.replace(' ', ""),
+            display_name: name.into(),
+            install_dir: PathBuf::from(format!("C:/Fake/Epic/{name}")),
+            exe_name: "Game.exe".into(),
+            exe_path: None,
+            size_bytes: 4321,
+            version: "1.0".into(),
+        }
+    }
+
+    #[test]
+    fn live_library_adds_only_installed_storefront_titles_and_preserves_user_state() {
+        let mut st = default_state();
+        let mut custom = curated_catalog()[0].clone();
+        custom.id = "custom-mine".into();
+        custom.steam_app_id = None;
+        st.games.push(custom);
+        let steam = vec![sg(2050650, "Resident Evil 4"), sg(570, "Dota 2"), sg(999001, "Indie Instalado")];
+        let epic = vec![eg("Alan Wake 2")];
+        let sync = reconcile_library_state(&mut st, &steam, &epic);
+        assert_eq!((sync.steam, sync.epic, sync.total, sync.added, sync.removed), (3, 1, 4, 4, 0));
+        assert_eq!(st.games.len(), 5);
+        assert!(st.games.iter().any(|g| g.title == "Dota 2" && g.steam_app_id == Some(570)));
+        assert!(st.games.iter().any(|g| g.title == "Indie Instalado" && g.genre == "Steam instalado"));
+        assert!(st.games.iter().any(|g| g.title == "Alan Wake 2" && g.platform == "Epic Games" && g.external_id.as_deref() == Some("epic:AlanWake2")));
+        assert!(st.games.iter().any(|g| g.id == "custom-mine"));
+        assert!(!st.games.iter().any(|g| g.title == "Cyberpunk 2077"));
+
+        // User changes survive a second scan.
+        let re4 = st.games.iter_mut().find(|g| g.steam_app_id == Some(2050650)).unwrap();
+        re4.favorite = false;
+        re4.mods[0].pinned = true;
+        let sync2 = reconcile_library_state(&mut st, &steam, &epic);
+        assert_eq!((sync2.added, sync2.removed, sync2.total), (0, 0, 4));
+        assert!(st.games.iter().find(|g| g.steam_app_id == Some(2050650)).unwrap().mods[0].pinned);
+
+        // Uninstalling from Steam/Epic removes the game; custom .exe stays.
+        let sync3 = reconcile_library_state(&mut st, &steam[..1], &[]);
+        assert_eq!((sync3.steam, sync3.epic, sync3.removed, sync3.total), (1, 0, 3, 1));
+        assert_eq!(st.games.len(), 2);
+        assert!(st.games.iter().any(|g| g.id == "custom-mine"));
+        assert!(st.games.iter().any(|g| g.steam_app_id == Some(2050650)));
+        assert!(!st.games.iter().any(|g| g.platform == "Epic Games"));
+    }
+
+    #[test]
+    fn removing_installed_game_clears_its_map_pins() {
+        let mut st = default_state();
+        let steam = vec![sg(2050650, "Resident Evil 4"), sg(1196590, "Resident Evil Village")];
+        reconcile_library_state(&mut st, &steam, &[]);
+        assert!(st.map_pins.iter().any(|p| p.game_id == "steam-2050650"));
+        reconcile_library_state(&mut st, &steam[1..], &[]);
+        assert!(!st.map_pins.iter().any(|p| p.game_id == "steam-2050650"));
+        assert!(st.map_pins.iter().any(|p| p.game_id == "steam-1196590"));
+    }
+}

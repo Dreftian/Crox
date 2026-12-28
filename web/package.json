@@ -1,0 +1,10 @@
+{
+  "name": "crox-landing",
+  "private": true,
+  "version": "1.4.0",
+  "type": "module",
+  "description": "Portada y documentacion visual de Crox (Rust + egui) construida con React y JSX.",
+  "scripts": { "dev": "vite", "build": "vite build", "preview": "vite preview" },
+  "dependencies": { "react": "^19.1.0", "react-dom": "^19.1.0" },
+  "devDependencies": { "@vitejs/plugin-react": "^4.5.0", "vite": "^6.3.5" }
+}

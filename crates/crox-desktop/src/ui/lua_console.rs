@@ -45,7 +45,7 @@ pub fn render(app: &mut CroxApp, ctx: &egui::Context) {
             ui.horizontal(|ui| {
                 if accent_button(ui, &p, tr(lang, "▶  Ejecutar script", "▶  Run script"), Vec2::new(156.0, 32.0)) { run = true; }
                 if ui.add(egui::Button::new(RichText::new(tr(lang, "Limpiar salida", "Clear output")).font(fid(11.5, FONT_SEMI))).fill(Color32::from_rgb(28, 31, 38)).corner_radius(egui::CornerRadius::same(8)).min_size(Vec2::new(110.0, 32.0))).clicked() { clear_out = true; }
-                ui.label(RichText::new(tr(lang, "Sin timeout: evita bucles infinitos.", "No timeout: avoid infinite loops.")).font(fid(10.5, FONT_SEMI)).color(col(p.text_muted)));
+                ui.label(RichText::new(tr(lang, "Límite: 3 s por ejecución (CROX_LUA_TIMEOUT_MS).", "Limit: 3 s per run (CROX_LUA_TIMEOUT_MS).")).font(fid(10.5, FONT_SEMI)).color(col(p.text_muted)));
             });
             ui.add_space(8.0);
             let out_color = if app.lua_last_ok { Color32::from_rgb(127, 236, 181) } else { Color32::from_rgb(255, 130, 130) };

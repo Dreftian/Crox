@@ -24,8 +24,16 @@ impl LuaEngine {
 
     /// Ejecuta codigo Lua puro en el sandbox (sin tabla crox) y devuelve el resultado.
     pub fn eval(&self, source: &str) -> Result<String, String> {
+        self.eval_with_timeout(source, script_timeout_ms())
+    }
+
+    /// Igual que eval pero con limite de tiempo explicito (milisegundos).
+    pub fn eval_with_timeout(&self, source: &str, timeout_ms: u64) -> Result<String, String> {
         if source.len() > 256 * 1024 { return Err("script demasiado grande (maximo 256 KB)".into()); }
-        let value: mlua::Value = self.lua.load(source).set_name("crox_script").eval().map_err(|e| e.to_string())?;
+        install_deadline_hook(&self.lua, timeout_ms);
+        let result: mlua::Result<mlua::Value> = self.lua.load(source).set_name("crox_script").eval();
+        self.lua.remove_hook();
+        let value = result.map_err(|e| e.to_string())?;
         Ok(format_value(&value))
     }
 
@@ -96,7 +104,10 @@ impl LuaEngine {
             crox.set("log", f).map_err(|e| e.to_string())?;
         }
         self.lua.globals().set("crox", crox).map_err(|e| e.to_string())?;
+        let timeout_ms = script_timeout_ms();
+        install_deadline_hook(&self.lua, timeout_ms);
         let result = self.lua.load(source).set_name("crox_script").eval::<mlua::Value>();
+        self.lua.remove_hook();
         let logs_text = logs.lock().map(|v| v.join(" | ")).unwrap_or_default();
         match result {
             Ok(v) => Ok(if logs_text.is_empty() { format_value(&v) } else { format!("{} · log: {}", format_value(&v), logs_text) }),
@@ -108,6 +119,21 @@ impl LuaEngine {
     pub fn run_for_process(&mut self, _pid: u32, _steam_app_id: u32, _source: &str) -> Result<String, String> {
         Err("El motor Lua contra procesos solo esta disponible en Windows.".into())
     }
+}
+
+fn script_timeout_ms() -> u64 {
+    std::env::var("CROX_LUA_TIMEOUT_MS").ok().and_then(|v| v.parse::<u64>().ok()).map(|v| v.clamp(50, 30_000)).unwrap_or(3_000)
+}
+
+fn install_deadline_hook(lua: &mlua::Lua, timeout_ms: u64) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(timeout_ms);
+    lua.set_hook(mlua::HookTriggers::new().every_nth_instruction(10_000), move |_, _| {
+        if std::time::Instant::now() >= deadline {
+            Err(mlua::Error::runtime(format!("tiempo limite excedido ({timeout_ms} ms); el script fue detenido")))
+        } else {
+            Ok(mlua::VmState::Continue)
+        }
+    });
 }
 
 fn format_value(v: &mlua::Value) -> String {
@@ -135,6 +161,15 @@ mod tests {
         assert_eq!(e.eval("local t = {a=1, b=2}; return t.a + t.b").unwrap(), "3");
         assert!(e.eval("return function() end").is_err() == false);
         assert!(e.eval("error('boom')").unwrap_err().contains("boom"));
+    }
+    #[test]
+    fn infinite_loop_is_stopped_by_deadline() {
+        let e = LuaEngine::new().unwrap();
+        let t = std::time::Instant::now();
+        let err = e.eval_with_timeout("while true do end", 120).unwrap_err();
+        assert!(err.contains("tiempo limite excedido"), "error inesperado: {err}");
+        assert!(t.elapsed() < std::time::Duration::from_secs(2), "tardo demasiado: {:?}", t.elapsed());
+        assert_eq!(e.eval("return 7 * 6").unwrap(), "42");
     }
     #[test]
     fn size_limit_is_enforced() {

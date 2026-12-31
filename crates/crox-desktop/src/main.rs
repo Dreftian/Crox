@@ -2,6 +2,7 @@
 
 mod app;
 mod art;
+mod local_backend;
 mod remote_server;
 mod startup;
 mod ui;

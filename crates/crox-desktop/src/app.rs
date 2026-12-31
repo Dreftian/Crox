@@ -11,12 +11,13 @@ use crox_core::storage::{load_state, save_state, state_path};
 use crox_core::theme::ThemePalette;
 use crox_core::{SafeLocalBackend, TrainerBackend, WandTheme};
 use crox_process::{
-    discover_epic_games, discover_steam_games, discover_steam_manifests, find_running_by_name,
+    detect_installed_av_products, discover_epic_games, discover_steam_games, discover_steam_manifests, find_running_by_name,
     launch_executable, launch_steam_game, play_cue, read_system_telemetry, scan_capture_files,
-    scan_processes, AudioCue, CaptureFile, EpicGame, NativeRuntime, ProcessInfo, SteamGame, SystemTelemetry,
+    probe_hardware, scan_processes, AudioCue, CaptureFile, EpicGame, HardwareProbe, NativeRuntime, ProcessInfo, SteamGame, SystemTelemetry,
 };
 use egui::{Color32, CornerRadius, Stroke};
 
+use crate::local_backend::{BackendSnapshot, LocalBackend};
 use crate::remote_server::{local_lan_ip, RemoteCommand, RemoteModItem, RemoteServer, RemoteSnapshot};
 use crate::art::ArtCache;
 use crate::ui;
@@ -341,6 +342,11 @@ pub struct CroxApp {
     pub settings_account_sub: AccountSub,
     pub store_appid: Option<u32>,
     pub remote_server: Option<RemoteServer>,
+    pub local_backend: Option<LocalBackend>,
+    pub hardware_probe: HardwareProbe,
+    pub av_rx: Option<std::sync::mpsc::Receiver<Vec<String>>>,
+    pub last_backend_sync: Instant,
+    pub notif_history: Vec<String>,
     pub lan_ip: String,
     pub processes: Vec<ProcessInfo>,
     pub telemetry: SystemTelemetry,
@@ -386,6 +392,11 @@ impl CroxApp {
             .unwrap_or_default();
         let processes = scan_processes();
         let telemetry = read_system_telemetry();
+        let hardware_probe = probe_hardware(Vec::new());
+        let (av_tx, av_rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = av_tx.send(detect_installed_av_products());
+        });
         let initial_theme = state.settings.theme;
         let lan_ip = local_lan_ip();
         let art = ArtCache::load(&cc.egui_ctx);
@@ -476,6 +487,11 @@ impl CroxApp {
             settings_account_sub: AccountSub::Profile,
             store_appid: None,
             remote_server: None,
+            local_backend: None,
+            hardware_probe,
+            av_rx: Some(av_rx),
+            last_backend_sync: Instant::now(),
+            notif_history: Vec::new(),
             lan_ip,
             processes,
             telemetry,
@@ -497,6 +513,8 @@ impl CroxApp {
         if app.state.settings.remote_server_enabled {
             app.start_remote_server();
         }
+        let initial_snap = app.build_backend_snapshot();
+        app.local_backend = LocalBackend::start(initial_snap).ok();
         app.apply_qa_view();
         app
     }
@@ -518,6 +536,7 @@ impl CroxApp {
             }
             "clips" => { self.route = Route::Clips; }
             "pulse" => { self.route = Route::Queue; }
+            "architecture" => { self.route = Route::Architecture; }
             "pro" => { self.show_pro_modal = true; }
             "profile" => { self.show_profile_menu = true; }
             "re2" => {
@@ -736,8 +755,11 @@ impl CroxApp {
             return;
         }
         if is_error { self.cue(AudioCue::Error); }
+        let msg: String = text.into();
+        self.notif_history.insert(0, msg.clone());
+        self.notif_history.truncate(30);
         self.toast = Some(Toast {
-            text: text.into(),
+            text: msg,
             is_error,
             started_at: Instant::now(),
             expires_at: Instant::now() + Duration::from_secs(4),
@@ -1187,6 +1209,115 @@ impl CroxApp {
         }
     }
 
+    fn poll_local_backend(&mut self) {
+        let mut av_arrived = false;
+        if let Some(ref rx) = self.av_rx {
+            if let Ok(av) = rx.try_recv() {
+                self.hardware_probe.av_products = av;
+                self.av_rx = None;
+                av_arrived = true;
+            }
+        }
+        if av_arrived || self.last_backend_sync.elapsed() >= Duration::from_millis(1500) {
+            self.last_backend_sync = Instant::now();
+            self.hardware_probe = probe_hardware(self.hardware_probe.av_products.clone());
+            if let Some(ref srv) = self.local_backend {
+                srv.update(self.build_backend_snapshot());
+            }
+        }
+    }
+
+    fn build_backend_snapshot(&self) -> BackendSnapshot {
+        use serde_json::json;
+        let mut games_json = Vec::with_capacity(self.state.games.len());
+        let mut trainers_by_id = Vec::with_capacity(self.state.games.len());
+        let mut maps_json = Vec::new();
+        const MAP_IDS: &[u32] = &[3764200, 2050650, 2909400, 2651280, 1196590, 2515020, 1817190, 1030840];
+        for g in &self.state.games {
+            let has_map = g.steam_app_id.map(|id| MAP_IDS.contains(&id)).unwrap_or(false);
+            let pid = self.running_pid_for(&g.exe_name);
+            games_json.push(json!({
+                "id": g.id,
+                "title": g.title,
+                "platform": g.platform,
+                "steam_app_id": g.steam_app_id,
+                "mods_count": g.mods.len(),
+                "active_mods": g.active_mods_count(),
+                "favorite": g.favorite,
+                "followed": g.followed,
+                "has_map": has_map,
+                "running_pid": pid,
+            }));
+            let mods: Vec<_> = g.mods.iter().map(|m| json!({
+                "id": m.id,
+                "name_es": m.name_es,
+                "name_en": m.name_en,
+                "hotkey": m.hotkey,
+                "pinned": m.pinned,
+                "tier": m.tier.to_string(),
+            })).collect();
+            trainers_by_id.push((g.id.clone(), json!({
+                "game_id": g.id,
+                "title": g.title,
+                "steam_app_id": g.steam_app_id,
+                "mods_count": g.mods.len(),
+                "running_pid": pid,
+                "mods": mods,
+            })));
+            if has_map {
+                maps_json.push(json!({ "game_id": g.id, "title": g.title, "steam_app_id": g.steam_app_id }));
+            }
+        }
+        let sessions_json: Vec<_> = self.state.sessions.iter().map(|s| json!({
+            "game_id": s.game_id,
+            "game_title": s.game_title,
+            "started_at": s.started_at,
+            "duration_secs": s.duration_secs,
+            "mods_used": s.mods_used,
+        })).collect();
+        let total_session_secs: u64 = self.state.sessions.iter().map(|s| s.duration_secs).sum();
+        let clips_json: Vec<_> = self.state.clips.iter().map(|c| json!({
+            "id": c.id,
+            "game_title": c.game_title,
+            "event_label": c.event_label,
+            "tier": c.tier.to_string(),
+            "duration_secs": c.duration_secs,
+            "created_at": c.created_at,
+            "favorite": c.favorite,
+        })).collect();
+        let queue_json: Vec<_> = self.state.queue.iter().map(|q| json!({
+            "id": q.id,
+            "title": q.title,
+            "platform": q.platform,
+            "boosts": q.boosts,
+        })).collect();
+        let runtime_json = match self.runtime.info() {
+            Some(info) => json!({ "attached": true, "pid": info.pid, "steam_app_id": info.steam_app_id, "title": info.title, "build": info.build_label, "verified_mods": info.verified_mods, "active_mods": info.active_mods }),
+            None => json!({ "attached": false }),
+        };
+        BackendSnapshot {
+            version: env!("CARGO_PKG_VERSION").to_string(),
+            account_name: self.state.settings.account_name.clone(),
+            language: format!("{:?}", self.state.settings.language),
+            theme: self.state.settings.theme.palette().name.to_string(),
+            pro_demo_active: self.state.pro_demo_active,
+            pro_plan: self.state.pro_plan.clone(),
+            boost_balance: self.state.boost_balance,
+            pulse_streak_days: self.state.pulse_streak,
+            pulse_voted_ids: self.state.pulse_voted_ids.clone(),
+            hardware: self.hardware_probe.clone(),
+            runtime_json,
+            games_json,
+            trainers_by_id,
+            sessions_json,
+            total_session_secs,
+            clips_json,
+            queue_json,
+            maps_json,
+            notifications: self.notif_history.clone(),
+        }
+    }
+
     fn handle_hotkeys(&mut self, ctx: &egui::Context) {
         if let Some((game_id, mod_id)) = self.capturing_hotkey.clone() {
             let pressed = ctx.input(|i| {
@@ -1298,6 +1429,7 @@ impl eframe::App for CroxApp {
         }
 
         self.poll_remote();
+        self.poll_local_backend();
 
         if self.dirty && self.last_save.elapsed() >= Duration::from_millis(800) {
             if save_state(&self.state).is_ok() {

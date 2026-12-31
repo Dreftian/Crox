@@ -324,6 +324,7 @@ enum ModAction {
     Pin(String),
     Delete(String),
     Capture(String),
+    Info(String),
 }
 
 
@@ -679,6 +680,9 @@ fn apply_compact_actions(
                 app.capturing_hotkey = Some((game_id.to_string(), mid));
                 app.notify(crox_core::i18n::tr(lang, "Pulsa una tecla para el atajo (Esc cancela).", "Press a key for the shortcut (Esc cancels)."), false);
             }
+            ModAction::Info(mid) => {
+                app.mod_info_id = Some(mid);
+            }
             ModAction::Pin(_) | ModAction::Delete(_) => {}
         }
     }
@@ -919,7 +923,12 @@ fn render_compact(
                 let nw = name_galley.size().x;
                 lp.galley(pos2(row_rect.left() + 30.0, cy - name_galley.size().y * 0.5 - 0.5), name_galley, WHITE);
                 if m.tier == 'A' && row_rect.left() + 30.0 + nw + 16.0 < seg_x {
-                    draw_info(&lp, pos2(row_rect.left() + 30.0 + nw + 9.0, cy), YELLOW);
+                    let info_c = pos2(row_rect.left() + 30.0 + nw + 9.0, cy);
+                    let info_rect = Rect::from_center_size(info_c, vec2(20.0, 20.0));
+                    let info_resp = le.interact(info_rect, le.id().with(("gd_c_info", m.id.clone())), Sense::click());
+                    draw_info(&lp, info_c, if info_resp.hovered() { rgba(255, 255, 130, 255) } else { YELLOW });
+                    let info_resp = info_resp.on_hover_text(crox_core::i18n::tr(lang, "Qué hace y cómo está configurado (clic para ver)", "What it does and how it is configured (click to view)"));
+                    if info_resp.clicked() { actions.push(ModAction::Info(m.id.clone())); }
                 }
                 match &m.kind {
                     ModKind::Toggle { enabled } => {
@@ -977,7 +986,7 @@ fn render_compact(
 
 
 fn render_without_mods(app: &mut CroxApp, ui: &mut Ui, game: &crox_core::model::Game, game_id: &str, lang: crox_core::model::Language, accent: Color32) {
-    use egui::{CornerRadius, RichText};
+    use egui::CornerRadius;
     use crate::ui::col;
     let tr = crox_core::i18n::tr;
     egui::Frame::new().inner_margin(egui::Margin { left: 30, right: 30, top: 22, bottom: 22 }).show(ui, |ui| {
@@ -998,21 +1007,90 @@ fn render_without_mods(app: &mut CroxApp, ui: &mut Ui, game: &crox_core::model::
             }
             ui.add_space(22.0);
             egui::Frame::new().fill(Color32::from_rgba_unmultiplied(22, 26, 34, 220)).stroke(Stroke::new(1.0_f32, Color32::from_white_alpha(24))).corner_radius(CornerRadius::same(10)).inner_margin(egui::Margin::symmetric(14, 6)).show(ui, |ui| {
-                ui.label(RichText::new(tr(lang, "INICIAR SIN MODS", "LAUNCH WITHOUT MODS")).font(fid(11.0, FONT_BOLD)).color(Color32::from_rgb(210, 218, 232)));
+                ui.label(egui::RichText::new(tr(lang, "INICIAR SIN MODS", "LAUNCH WITHOUT MODS")).font(fid(11.0, FONT_BOLD)).color(Color32::from_rgb(210, 218, 232)));
             });
             ui.add_space(10.0);
-            ui.label(RichText::new(&game.title).font(fid(30.0, FONT_BOLD)).color(Color32::WHITE));
+            ui.label(egui::RichText::new(&game.title).font(fid(30.0, FONT_BOLD)).color(Color32::WHITE));
             ui.add_space(12.0);
-            ui.add(egui::Label::new(RichText::new(tr(lang, "Este juego no admite mods ni scripts por su composición (multijugador competitivo o servicio online). Crox puede iniciarlo tal como lo instala Steam, sin modificar ni inyectar nada.", "This game does not support mods or scripts because of its design (competitive multiplayer or online service). Crox can launch it exactly as installed by Steam, without modifying or injecting anything.")).font(fid(14.0, FONT_SEMI)).color(Color32::from_rgb(206, 213, 226))).wrap());
+            ui.add(egui::Label::new(egui::RichText::new(tr(lang, "Este juego no admite mods ni scripts por su composición (multijugador competitivo o servicio online). Crox puede iniciarlo tal como lo instala Steam, sin modificar ni inyectar nada.", "This game does not support mods or scripts because of its design (competitive multiplayer or online service). Crox can launch it exactly as installed by Steam, without modifying or injecting anything.")).font(fid(14.0, FONT_SEMI)).color(Color32::from_rgb(206, 213, 226))).wrap());
             ui.add_space(22.0);
-            let btn = egui::Button::new(RichText::new(tr(lang, "Iniciar sin mods", "Launch without mods")).font(fid(14.0, FONT_BOLD)).color(Color32::from_rgb(16, 20, 14))).fill(accent).corner_radius(CornerRadius::same(12)).min_size(vec2(240.0, 44.0));
+            let btn = egui::Button::new(egui::RichText::new(tr(lang, "Iniciar sin mods", "Launch without mods")).font(fid(14.0, FONT_BOLD)).color(Color32::from_rgb(16, 20, 14))).fill(accent).corner_radius(CornerRadius::same(12)).min_size(vec2(240.0, 44.0));
             if ui.add(btn).clicked() { launch = true; }
             ui.add_space(10.0);
-            if ui.add(egui::Button::new(RichText::new(tr(lang, "Volver a Biblioteca", "Back to Library")).font(fid(12.5, FONT_SEMI)).color(Color32::from_rgb(198, 206, 220))).fill(Color32::from_white_alpha(10)).stroke(Stroke::new(1.0_f32, Color32::from_white_alpha(24))).corner_radius(CornerRadius::same(10)).min_size(vec2(180.0, 34.0))).clicked() { back = true; }
+            if ui.add(egui::Button::new(egui::RichText::new(tr(lang, "Volver a Biblioteca", "Back to Library")).font(fid(12.5, FONT_SEMI)).color(Color32::from_rgb(198, 206, 220))).fill(Color32::from_white_alpha(10)).stroke(Stroke::new(1.0_f32, Color32::from_white_alpha(24))).corner_radius(CornerRadius::same(10)).min_size(vec2(180.0, 34.0))).clicked() { back = true; }
         });
         if launch { app.launch_without_mods(game_id); }
         if back { app.navigate(crate::app::Route::Library); }
     });
+}
+
+/// Human-readable explanation for the yellow information badge. Uses the
+/// trainer description when Wand supplied one; for RE Revelations 2 it documents
+/// what the locally verified patch/hook actually changes and its caveats.
+fn mod_help_text(m: &crox_core::model::ModEntry, lang: crox_core::model::Language) -> String {
+    let es = lang == crox_core::model::Language::Es;
+    let known = match m.id.as_str() {
+        "jjd84fso" => Some(if es { "Mantiene la salud actual de los personajes en su valor máximo. Si un personaje ya está a 0 no se le revive; el parche se reaplica cada ~60 ms mientras el mod está ON." } else { "Keeps the current health of both players at max. A character already at 0 is never revived; the patch is re-applied every ~60 ms while ON." }),
+        "9qtu0axl" => Some(if es { "Mantiene al menos 1 bala en el cargador al disparar (hook x86 en la escritura del cargador). No repone la munición de reserva." } else { "Keeps at least 1 round in the magazine when firing (x86 hook on the clip write). Does not refill reserve ammunition." }),
+        "7ce0se0e" => Some(if es { "Objetos ilimitados: al consumir hierbas, torniquetes, desinfectante, subarmas o bolsas de munición compatibles, repone la cantidad del objeto para que no se agote (hook x86 en itemReadOnUse). Pruébalo usando un objeto en partida." } else { "Unlimited items: when using compatible herbs, tourniquets, disinfectant, sub-weapons or ammo pouches, restores the item quantity so it is not depleted (x86 hook on itemReadOnUse)." }),
+        "l79xdb9y" => Some(if es { "Matar Rápido: fija en 100.000 el daño de los golpes a enemigos (nunca a los jugadores ni a daño no finito). Confirmado funcionando en partida." } else { "Fast Kill: sets melee/enemy damage to 100,000 (never applies to players or non-finite damage). Confirmed working in gameplay." }),
+        "btiie89b" => Some(if es { "BP ilimitados: mantiene los BP de Raid en 9.999.999 (escritura verificada en memoria)." } else { "Unlimited BP: keeps Raid BP at 9,999,999 (verified memory write)." }),
+        "9qhqe2ql" => Some(if es { "Oro ilimitado: mantiene el oro en 9.999.999 (entero de 64 bits verificado en memoria)." } else { "Unlimited Gold: keeps gold at 9,999,999 (verified 64-bit memory write)." }),
+        "7huorm9n" => Some(if es { "Puntos de Habilidad ilimitados: mantiene los SP en 9.999.999 (congelación del dato de SP de la tabla pública; sin hook de código)." } else { "Unlimited Skill Points: keeps SP at 9,999,999 (data freeze of the public table SP field; no code hook)." }),
+        "hrqefz6m" => Some(if es { "Mega XP: todavía no existe un perfil verificado para esta build. Crox lo bloquea y nunca lo marca como ON; hace falta una sesión Raid con EXP obtenida para validarlo." } else { "Mega XP: no verified profile for this build yet. Crox refuses to enable it until validated in a Raid session." }),
+        _ => None,
+    };
+    if let Some(t) = known { return t.to_string(); }
+    let d = if es { m.description_es.trim() } else { m.description_en.trim() };
+    if !d.is_empty() { return d.to_string(); }
+    if es { "Control del trainer de este juego. Crox solo lo aplica si existe un parche o hook verificado para tu versión; de lo contrario lo rechaza y permanece OFF.".to_string() } else { "Trainer control for this game. Crox only applies it when a verified patch or hook exists for your build; otherwise it refuses and stays OFF.".to_string() }
+}
+
+fn render_mod_info(app: &mut CroxApp, ctx: &egui::Context, ui_game_id: &str, lang: crox_core::model::Language) {
+    let Some(mid) = app.mod_info_id.clone() else { return; };
+    let Some(game) = app.state.find_game(ui_game_id).cloned() else { app.mod_info_id = None; return; };
+    let Some(m) = game.mods.iter().find(|m| m.id == mid).cloned() else { app.mod_info_id = None; return; };
+    let es = lang == crox_core::model::Language::Es;
+    let tr = crox_core::i18n::tr;
+    let appid = game.steam_app_id.unwrap_or(0);
+    let supported = crox_process::NativeRuntime::mod_is_supported(appid, &m.id);
+    let mut open = true;
+    let mut close_clicked = false;
+    egui::Window::new(tr(lang, "Información del mod", "Mod information"))
+        .id(egui::Id::new("crox_mod_info_card"))
+        .collapsible(false).resizable(false).anchor(Align2::CENTER_CENTER, [0.0, 0.0])
+        .open(&mut open)
+        .frame(egui::Frame::new().fill(Color32::from_rgb(24, 27, 34)).stroke(Stroke::new(1.0_f32, Color32::from_rgb(66, 72, 84))).corner_radius(14.0).inner_margin(egui::Margin::same(20)))
+        .show(ctx, |ui| {
+            ui.set_max_width(470.0);
+            let name = if es { &m.name_es } else { &m.name_en };
+            ui.horizontal(|ui| {
+                ui.label(egui::RichText::new("i").font(fid(19.0, FONT_EXTRA)).color(YELLOW));
+                ui.label(egui::RichText::new(name).font(fid(19.0, FONT_EXTRA)).color(WHITE));
+            });
+            ui.add_space(4.0);
+            ui.label(egui::RichText::new(if es { "Qué hace" } else { "What it does" }).font(fid(11.0, FONT_BOLD)).color(YELLOW));
+            ui.add(egui::Label::new(egui::RichText::new(mod_help_text(&m, lang)).font(fid(13.0, FONT_SEMI)).color(Color32::from_rgb(224, 228, 236))).wrap());
+            ui.add_space(10.0);
+            ui.label(egui::RichText::new(if es { "Configuración en Crox" } else { "Configuration in Crox" }).font(fid(11.0, FONT_BOLD)).color(YELLOW));
+            let cfg = match &m.kind {
+                ModKind::Toggle { enabled } => if *enabled { if es { "Tipo: interruptor · Estado: ON (aplicado y verificado)".to_string() } else { "Type: toggle · State: ON (applied and verified)".to_string() } } else if es { "Tipo: interruptor · Estado: OFF".to_string() } else { "Type: toggle · State: OFF".to_string() },
+                ModKind::Numeric { value, min, max, step, unit } => format!("{}: {} · {} {}–{} · {} {}", if es { "Tipo: deslizador" } else { "Type: slider" }, numeric_label(*value, *step, unit), if es { "Rango" } else { "Range" }, numeric_label(*min, *step, unit), numeric_label(*max, *step, unit), if es { "Paso" } else { "Step" }, numeric_label(*step, *step, "")),
+                ModKind::Action { count, .. } => format!("{} · {} {}", if es { "Tipo: acción repetible · Usos" } else { "Type: repeatable action · Uses" }, count, if es { "(sin efecto en memoria)" } else { "(no memory effect)" }),
+            };
+            let hk = if m.hotkey.trim().is_empty() || m.hotkey.trim() == "—" { if es { "Sin atajo asignado" } else { "No shortcut assigned" } } else { &m.hotkey };
+            let engine = if supported { if es { "Parche/hook verificado para esta versión: Crox puede aplicarlo con el motor real." } else { "Verified patch/hook for this build: Crox can apply it with the real engine." } } else if es { "Sin parche verificado para esta versión: Crox lo rechaza honestamente y permanece OFF." } else { "No verified patch for this build: Crox refuses it and keeps it OFF." };
+            for line in [cfg, format!("{}: {}", if es { "Atajo" } else { "Shortcut" }, hk), format!("{}: {}", if es { "Motor" } else { "Engine" }, engine)] {
+                ui.add(egui::Label::new(egui::RichText::new(format!("• {line}")).font(fid(12.4, FONT_SEMI)).color(Color32::from_rgb(205, 212, 224))).wrap());
+                ui.add_space(2.0);
+            }
+            ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                if ui.add(egui::Button::new(egui::RichText::new(tr(lang, "Cerrar", "Close")).color(Color32::WHITE)).fill(Color32::from_rgb(54, 60, 72)).corner_radius(8.0)).clicked() { close_clicked = true; }
+                ui.label(egui::RichText::new(if es { "La información corresponde a los datos reales del trainer y al motor de Crox." } else { "Information reflects the real trainer data and Crox engine." }).font(fid(10.5, FONT_SEMI)).color(Color32::from_rgb(148, 156, 170)));
+            });
+        });
+    if close_clicked || !open || ctx.input(|i| i.key_pressed(egui::Key::Escape)) { app.mod_info_id = None; }
 }
 
 pub fn render(app: &mut CroxApp, ui: &mut Ui, game_id: &str) {
@@ -1022,6 +1100,7 @@ pub fn render(app: &mut CroxApp, ui: &mut Ui, game_id: &str) {
         return;
     };
     let ctx = ui.ctx().clone();
+    render_mod_info(app, &ctx, game_id, lang);
     let is_session = app
         .active_session
         .as_ref()
@@ -1427,7 +1506,12 @@ pub fn render(app: &mut CroxApp, ui: &mut Ui, game_id: &str) {
                         let nw = name_galley.size().x;
                         lp.galley(pos2(row_rect.left() + 38.0, cy - name_galley.size().y * 0.5 - 0.5), name_galley, WHITE);
                         if m.tier == 'A' {
-                            draw_info(&lp, pos2(row_rect.left() + 38.0 + nw + 11.0, cy), YELLOW);
+                            let info_c = pos2(row_rect.left() + 38.0 + nw + 11.0, cy);
+                            let info_rect = Rect::from_center_size(info_c, vec2(20.0, 20.0));
+                            let info_resp = le.interact(info_rect, le.id().with(("gd_info", m.id.clone())), Sense::click());
+                            draw_info(&lp, info_c, if info_resp.hovered() { rgba(255, 255, 130, 255) } else { YELLOW });
+                            let info_resp = info_resp.on_hover_text(crox_core::i18n::tr(lang, "Qué hace y cómo está configurado (clic para ver)", "What it does and how it is configured (click to view)"));
+                            if info_resp.clicked() { actions.push(ModAction::Info(m.id.clone())); }
                         }
                         // controls
                         let seg_x = right - 262.0;
@@ -1734,6 +1818,9 @@ pub fn render(app: &mut CroxApp, ui: &mut Ui, game_id: &str) {
                     ModAction::Capture(mid) => {
                         app.capturing_hotkey = Some((game.id.clone(), mid));
                         app.notify(crox_core::i18n::tr(lang, "Pulsa una tecla para el atajo (Esc cancela).", "Press a key for the shortcut (Esc cancels)."), false);
+                    }
+                    ModAction::Info(mid) => {
+                        app.mod_info_id = Some(mid);
                     }
                 }
             }

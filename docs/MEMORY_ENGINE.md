@@ -1,3 +1,5 @@
+> **Nota 1.10.0:** Sin Recargar usa la primera coincidencia del AOB (RVA 0x3134BD); 0x313585 era una copia secundaria. Puntos de Habilidad Ilimitados ya no usa hook: congela `[0x117D120, 0xC1D8]` (u32) en 9.999.999. Quedan 3 hooks x86 (Sin Recargar, Objetos ilimitados en 0x5951AA, Matar Rápido en 0x42AFD3) y 4 operaciones de datos; ver README y la tarjeta amarilla «i» de cada mod.
+
 # Motor de memoria real — Crox 1.5.0
 
 Crox 1.5.0 incorpora un motor de lectura/escritura de memoria de procesos en Rust puro (`crates/crox-process/src/runtime.rs`) para aplicar de verdad controles de trainer en juegos nativos de Windows. La cobertura verificada de esta release es **Resident Evil Revelations 2 (Steam v5.00, x86)** con **3 controles**.

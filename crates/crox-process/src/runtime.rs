@@ -52,7 +52,6 @@ pub const PROFILES: &[MemoryProfile] = &[
         mods: &[
             // Verificados en vivo contra PID 20004 (Steam v5.00) el 2026-12-28:
             // salud p1=540→1000 y p2=700/700; BP=757.969; oro=956.575 (i64).
-            // SP (+0xC1D8) queda pendiente de validar en la UI del juego: no se expone aún.
             ("jjd84fso", MemoryOp::FreezeHealthToMax { chains: RE_REVELATIONS2_CHAINS, max_offset: 4 }),
             ("btiie89b", MemoryOp::FreezeValue { chain: &[0x117D120, 0xE88], width: ValueWidth::U32, target: 9_999_999, label: "BP" }),
             ("9qhqe2ql", MemoryOp::FreezeValue { chain: &[0x117D120, 0xBA08], width: ValueWidth::U64, target: 9_999_999, label: "Oro" }),
@@ -60,7 +59,8 @@ pub const PROFILES: &[MemoryProfile] = &[
             ("9qtu0axl", MemoryOp::Hook(HookKind::NoReload)),
             ("7ce0se0e", MemoryOp::Hook(HookKind::UnlimitedItems)),
             ("l79xdb9y", MemoryOp::Hook(HookKind::FastKill)),
-            ("7huorm9n", MemoryOp::Hook(HookKind::SkillPoints)),
+            // SP: entrada «Claire's SP» de la tabla pública (pRaidBase + C1D8), congelada como dato.
+            ("7huorm9n", MemoryOp::FreezeValue { chain: &[0x117D120, 0xC1D8], width: ValueWidth::U32, target: 9_999_999, label: "SP" }),
         ],
     },
 ];
@@ -531,8 +531,8 @@ mod platform {
 mod tests {
     use super::*;
     #[test]
-    fn re2_profile_exposes_three_data_mods_and_four_x86_hooks() {
-        // 3 escrituras de datos verificadas + 4 hooks inline con receta auditada (1.7).
+    fn re2_profile_exposes_four_data_mods_and_three_x86_hooks() {
+        // 4 escrituras de datos (Salud, BP, Oro, SP) + 3 hooks inline con receta auditada.
         assert_eq!(profile_for(287290).map(|p| p.mods.len()), Some(7));
         for id in ["jjd84fso", "btiie89b", "9qhqe2ql", "9qtu0axl", "7ce0se0e", "l79xdb9y", "7huorm9n"] {
             assert!(NativeRuntime::mod_is_supported(287290, id), "mod {id}");

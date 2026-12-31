@@ -19,14 +19,12 @@ pub struct HookRecipe {
 pub enum HookKind { NoReload, UnlimitedItems, FastKill, SkillPoints }
 
 pub const RE2_HOOKS: &[HookRecipe] = &[
-    HookRecipe { mod_id: "9qtu0axl", label: "Sin Recargar", rva: 0x313585, overwrite_len: 5,
+    HookRecipe { mod_id: "9qtu0axl", label: "Sin Recargar", rva: 0x3134bd, overwrite_len: 5,
         expected: &[0x89, 0x47, 0x0C, 0x5F, 0x5E], kind: HookKind::NoReload },
     HookRecipe { mod_id: "7ce0se0e", label: "Objetos ilimitados", rva: 0x5951AA, overwrite_len: 5,
         expected: &[0x83, 0xC4, 0x04, 0x84, 0xC0], kind: HookKind::UnlimitedItems },
     HookRecipe { mod_id: "l79xdb9y", label: "Matar Rapido", rva: 0x42AFD3, overwrite_len: 7,
         expected: &[0xF3, 0x0F, 0x2C, 0xC0, 0x01, 0x43, 0x04], kind: HookKind::FastKill },
-    HookRecipe { mod_id: "7huorm9n", label: "Puntos de Habilidad Ilimitados", rva: 0x605CFF, overwrite_len: 6,
-        expected: &[0x8B, 0x80, 0xEC, 0x00, 0x00, 0x00], kind: HookKind::SkillPoints },
 ];
 
 pub fn recipe_for(mod_id: &str) -> Option<&'static HookRecipe> {
@@ -224,10 +222,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn re2_has_four_audited_hooks() {
-        assert_eq!(RE2_HOOKS.len(), 4);
+    fn re2_has_three_audited_hooks() {
+        assert_eq!(RE2_HOOKS.len(), 3);
         for r in RE2_HOOKS { assert_eq!(r.expected.len(), r.overwrite_len); assert!(recipe_for(r.mod_id).is_some()); }
         assert!(recipe_for("jjd84fso").is_none());
+        assert!(recipe_for("7huorm9n").is_none()); // SP ahora es escritura de datos verificada en runtime.rs
     }
 
     #[test]

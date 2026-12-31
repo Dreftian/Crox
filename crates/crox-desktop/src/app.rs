@@ -296,6 +296,8 @@ pub struct CroxApp {
     pub capture_files: Vec<CaptureFile>,
     pub active_session: Option<ActiveSession>,
     pub capturing_hotkey: Option<(String, String)>,
+    /// Currently open mod information card (yellow i badge in the mod list).
+    pub mod_info_id: Option<String>,
     pub game_mod_search: String,
     pub custom_exe_draft: String,
     pub new_game_title: String,
@@ -428,6 +430,7 @@ impl CroxApp {
             capture_files,
             active_session: None,
             capturing_hotkey: None,
+        mod_info_id: None,
             game_mod_search: String::new(),
             custom_exe_draft: String::new(),
             new_game_title: String::new(),

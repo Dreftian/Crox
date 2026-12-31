@@ -107,6 +107,16 @@ const LIBRARY_ACCENTS: [[u8; 3]; 8] = [
 /// - keeps profile edits/mods/favorites for titles that remain installed
 /// - adds newly installed titles automatically
 /// - removes titles that disappeared from both storefronts (custom .exe games are untouched)
+
+/// Orden visual de Wand 12.82.0: biblioteca, barra lateral e inicio comparten esta secuencia.
+pub fn wand_display_rank(app_id: Option<u32>) -> usize {
+    match app_id {
+        Some(287290) => 0, Some(3764200) => 1, Some(2050650) => 2, Some(2531310) => 3,
+        Some(3378960) => 4, Some(2373990) => 5, Some(2246340) => 6, Some(2515020) => 7,
+        Some(2651280) => 8, Some(1196590) => 9, Some(2909400) => 10, Some(1030840) => 11,
+        Some(1817190) => 12, Some(570) => 20, Some(4126040) => 21, _ => 100,
+    }
+}
 pub fn reconcile_library_state(state: &mut AppState, steam: &[SteamGame], epic: &[EpicGame]) -> LibrarySync {
     let curated = curated_catalog();
     let installed_steam: HashSet<u32> = steam.iter().map(|s| s.app_id).collect();

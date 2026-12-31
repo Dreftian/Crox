@@ -18,7 +18,6 @@ struct Item {
     app_id: Option<u32>,
     running: bool,
     accent: [u8; 3],
-    rank: Option<u32>,
 }
 
 fn chip(ui: &mut egui::Ui, pal: &ThemePalette, label: &str, active: bool) -> bool {
@@ -178,8 +177,10 @@ pub fn render(app: &mut CroxApp, ui: &mut egui::Ui) {
         if chip(ui, &pal, tr(lang, "Jugado recientemente", "Recently played"), app.sort_order != SortOrder::Name) { app.sort_order = SortOrder::Rank; }
         if chip(ui, &pal, "A-Z", app.sort_order == SortOrder::Name) { app.sort_order = SortOrder::Name; }
         ui.add_space(10.0);
-        if chip(ui, &pal, tr(lang, "+ Añadir .exe", "+ Add .exe"), false) { app.show_add_game_modal = true; }
-        if chip(ui, &pal, tr(lang, "↻ Re-escanear", "↻ Rescan"), false) { app.rescan_steam(); }
+        ui.menu_button(RichText::new("...").font(fid(13.0, FONT_BOLD)).color(col(pal.text_muted)), |ui| {
+            if ui.button(tr(lang, "+ Añadir .exe", "+ Add .exe")).clicked() { app.show_add_game_modal = true; ui.close_menu(); }
+            if ui.button(tr(lang, "↻ Re-escanear", "↻ Rescan")).clicked() { app.rescan_steam(); ui.close_menu(); }
+        });
     });
     ui.add_space(14.0);
 
@@ -189,12 +190,12 @@ pub fn render(app: &mut CroxApp, ui: &mut egui::Ui) {
         .filter(|g| app.library_filter != LibraryFilter::Favorites || g.favorite)
         .map(|g| Item {
             id: g.id.clone(), title: g.title.clone(), platform: g.platform.clone(), exe: g.exe_name.clone(), mods: g.mods.len(), favorite: g.favorite,
-            app_id: g.steam_app_id, running: app.running_pid_for(&g.exe_name).is_some(), accent: g.accent_rgb, rank: g.autoclip_rank,
+            app_id: g.steam_app_id, running: app.running_pid_for(&g.exe_name).is_some(), accent: g.accent_rgb,
         })
         .collect();
     match app.sort_order {
         SortOrder::Name => items.sort_by(|a, b| a.title.to_lowercase().cmp(&b.title.to_lowercase())),
-        SortOrder::Rank => items.sort_by(|a, b| b.running.cmp(&a.running).then(a.rank.unwrap_or(999).cmp(&b.rank.unwrap_or(999))).then(a.title.to_lowercase().cmp(&b.title.to_lowercase()))),
+        SortOrder::Rank => items.sort_by(|a, b| b.running.cmp(&a.running).then(crate::app::wand_display_rank(a.app_id).cmp(&crate::app::wand_display_rank(b.app_id))).then(a.title.to_lowercase().cmp(&b.title.to_lowercase()))),
     }
     let playable: Vec<Item> = items.iter().filter(|i| i.mods > 0).cloned().collect();
     let no_mods: Vec<Item> = items.iter().filter(|i| i.mods == 0).cloned().collect();

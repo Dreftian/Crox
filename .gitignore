@@ -22,3 +22,10 @@ Thumbs.db
 /UsersDreitzAppDataLocalTempcrox_inspect/
 /wand_full/
 /.ptc-repl-*.js
+
+# Raw local Wand UIA dumps and account screenshots (privacy)
+/docs/paridad_completa/wand/
+/docs/paridad_completa/wand_uia/
+/docs/paridad_completa/comparaciones/16_config_mi_cuenta.jpg
+/docs/paridad_completa/comparaciones/17_config_facturacion.jpg
+/docs/paridad_completa/comparaciones/18_config_contrasena.jpg

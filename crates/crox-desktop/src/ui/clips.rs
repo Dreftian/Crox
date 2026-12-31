@@ -275,19 +275,39 @@ pub fn render(app: &mut CroxApp, ui: &mut egui::Ui) {
     // ---------- Filter / sort / backup toolbar (compact pills like Wand) ----------
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing = Vec2::new(8.0, 8.0);
-        let tier_label = match app.clip_tier_filter { None => tr(lang, "Todos", "All"), Some('A') => "Tier A", Some(_) => "Tier B" };
+        let tier_label = match app.clip_tier_filter { None => tr(lang, "Todos  ⌄", "All  ⌄"), Some('A') => "Tier A  ⌄", Some(_) => "Tier B  ⌄" };
         if toolbar_pill(ui, &p, tier_label, app.clip_tier_filter.is_some() || true) { app.clip_tier_filter = match app.clip_tier_filter { None => Some('A'), Some('A') => Some('B'), _ => None }; }
         let fav_label = if app.clips_favorites_only { "★ Favoritos" } else { "☆ Favoritos" };
         if toolbar_pill(ui, &p, fav_label, app.clips_favorites_only) { app.clips_favorites_only = !app.clips_favorites_only; }
         ui.add_space(6.0);
         ui.label(RichText::new(tr(lang, "Agrupar por", "Group by")).font(fid(11.8, FONT_SEMI)).color(col(p.text_muted)));
-        if toolbar_pill(ui, &p, tr(lang, "Juego", "Game"), app.clips_group_by_game) { app.clips_group_by_game = !app.clips_group_by_game; }
+        let grp_label = if app.clips_group_by_game { tr(lang, "Juego  ⌄", "Game  ⌄") } else { tr(lang, "Sin agrupación  ⌄", "No grouping  ⌄") };
+        if toolbar_pill(ui, &p, grp_label, app.clips_group_by_game) { app.clips_group_by_game = !app.clips_group_by_game; }
         ui.add_space(6.0);
         ui.label(RichText::new(tr(lang, "Ordenar por", "Sort by")).font(fid(11.8, FONT_SEMI)).color(col(p.text_muted)));
-        if toolbar_pill(ui, &p, tr(lang, "Más recientes primero", "Newest first"), true) { app.clips_sort_recent = !app.clips_sort_recent; }
+        let sort_label = if app.clips_sort_recent { tr(lang, "Más recientes primero  ⌄", "Newest first  ⌄") } else { tr(lang, "Más antiguos primero  ⌄", "Oldest first  ⌄") };
+        if toolbar_pill(ui, &p, sort_label, true) { app.clips_sort_recent = !app.clips_sort_recent; }
         ui.add_space(6.0);
         if toolbar_pill(ui, &p, tr(lang, "Hacer copia de seguridad de clips", "Back up highlights"), false) { backup = true; }
     });
+    ui.add_space(10.0);
+    if !app.state.settings.auto_highlight_events {
+        card(ui, &p, |ui| {
+            ui.horizontal(|ui| {
+                ui.vertical(|ui| {
+                    ui.label(RichText::new(tr(lang, "No te pierdas los grandes momentos. Guarda los tuyos.", "Don't miss the big moments. Save your own.")).font(fid(13.5, FONT_BOLD)).color(col(p.text_primary)));
+                    ui.label(RichText::new(tr(lang, "Activa los destacados automáticos o captura manualmente con Ctrl + \\.", "Enable automatic highlights or capture manually with Ctrl + \\.")).font(fid(11.6, FONT_SEMI)).color(col(p.text_muted)));
+                });
+                ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
+                    if accent_button(ui, &p, tr(lang, "Activar Destacados automáticos", "Enable Auto Highlights"), Vec2::new(220.0, 32.0)) {
+                        app.state.settings.auto_highlight_events = true;
+                        app.mark_dirty();
+                    }
+                });
+            });
+        });
+        ui.add_space(10.0);
+    }
     ui.add_space(12.0);
 
     // ---------- Filtered clips ----------

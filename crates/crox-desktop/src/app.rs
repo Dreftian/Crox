@@ -75,6 +75,13 @@ pub enum SettingsSection {
     Notifications,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AccountSub {
+    Profile,
+    Billing,
+    Password,
+}
+
 pub struct ActiveSession {
     pub game_id: String,
     pub started_at: Instant,
@@ -330,6 +337,8 @@ pub struct CroxApp {
     pub lua_output: String,
     pub lua_last_ok: bool,
     pub settings_section: SettingsSection,
+    pub settings_account_expanded: bool,
+    pub settings_account_sub: AccountSub,
     pub store_appid: Option<u32>,
     pub remote_server: Option<RemoteServer>,
     pub lan_ip: String,
@@ -463,6 +472,8 @@ impl CroxApp {
             lua_output: String::new(),
             lua_last_ok: true,
             settings_section: SettingsSection::General,
+            settings_account_expanded: false,
+            settings_account_sub: AccountSub::Profile,
             store_appid: None,
             remote_server: None,
             lan_ip,
@@ -486,7 +497,49 @@ impl CroxApp {
         if app.state.settings.remote_server_enabled {
             app.start_remote_server();
         }
+        app.apply_qa_view();
         app
+    }
+
+    /// Hook opcional de QA (`CROX_QA_VIEW=...`) para capturas automáticas deterministas.
+    fn apply_qa_view(&mut self) {
+        let Ok(view) = std::env::var("CROX_QA_VIEW") else { return; };
+        let v = view.trim().to_lowercase();
+        match v.as_str() {
+            "home" => { self.route = Route::Home; }
+            "library" => { self.route = Route::Library; }
+            "maps" => { self.route = Route::Maps; }
+            "map:re4" => {
+                if let Some(g) = self.state.games.iter().find(|g| g.steam_app_id == Some(2050650)) {
+                    self.selected_map_game = g.id.clone();
+                }
+                self.route = Route::Maps;
+            }
+            "clips" => { self.route = Route::Clips; }
+            "pulse" => { self.route = Route::Queue; }
+            "pro" => { self.show_pro_modal = true; }
+            "profile" => { self.show_profile_menu = true; }
+            "re2" => {
+                if let Some(g) = self.state.games.iter().find(|g| g.steam_app_id == Some(287290)) {
+                    self.route = Route::Game(g.id.clone());
+                }
+            }
+            "re4" => {
+                if let Some(g) = self.state.games.iter().find(|g| g.steam_app_id == Some(2050650)) {
+                    self.route = Route::Game(g.id.clone());
+                }
+            }
+            "settings:general" => { self.show_settings_overlay = true; self.settings_section = SettingsSection::General; }
+            "settings:personalization" => { self.show_settings_overlay = true; self.settings_section = SettingsSection::Personalization; }
+            "settings:highlights" => { self.show_settings_overlay = true; self.settings_section = SettingsSection::Highlights; }
+            "settings:sessions" => { self.show_settings_overlay = true; self.settings_section = SettingsSection::Sessions; }
+            "settings:accessibility" => { self.show_settings_overlay = true; self.settings_section = SettingsSection::Accessibility; }
+            "settings:account:profile" => { self.show_settings_overlay = true; self.settings_section = SettingsSection::Account; self.settings_account_expanded = true; self.settings_account_sub = AccountSub::Profile; }
+            "settings:account:billing" => { self.show_settings_overlay = true; self.settings_section = SettingsSection::Account; self.settings_account_expanded = true; self.settings_account_sub = AccountSub::Billing; }
+            "settings:account:password" => { self.show_settings_overlay = true; self.settings_section = SettingsSection::Account; self.settings_account_expanded = true; self.settings_account_sub = AccountSub::Password; }
+            "settings:notifications" => { self.show_settings_overlay = true; self.settings_section = SettingsSection::Notifications; }
+            _ => {}
+        }
     }
 
     pub fn rescan_steam(&mut self) {

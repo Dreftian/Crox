@@ -143,11 +143,18 @@ pub fn render(app: &mut CroxApp, ui: &mut egui::Ui) {
     let hero_h = if avail >= 760.0 { 204.0 } else { 250.0 };
     let (hr, _) = ui.allocate_exact_size(Vec2::new(avail, hero_h), Sense::hover());
     let painter = ui.painter().clone();
+    // Wand 12.82.0: banner morado a sangre con desvanecimiento inferior hacia el canvas oscuro (#14161b).
+    let bleed = hr.expand2(Vec2::new(24.0, 0.0));
     let steps = 28;
     for s in 0..steps {
         let t = s as f32 / (steps - 1) as f32;
         let c = Color32::from_rgb((34.0 + 122.0 * t.powi(2)) as u8, (13.0 + 22.0 * t) as u8, (48.0 + 147.0 * t.powi(2)) as u8);
-        painter.rect_filled(Rect::from_min_max(Pos2::new(hr.left() + avail * s as f32 / steps as f32, hr.top()), Pos2::new(hr.left() + avail * (s + 1) as f32 / steps as f32 + 1.0, hr.bottom())), 0.0, c);
+        painter.rect_filled(Rect::from_min_max(Pos2::new(bleed.left() + bleed.width() * s as f32 / steps as f32, bleed.top()), Pos2::new(bleed.left() + bleed.width() * (s + 1) as f32 / steps as f32 + 1.0, bleed.bottom())), 0.0, c);
+    }
+    for k in 0..10 {
+        let a = ((k as f32 / 9.0) * 190.0) as u8;
+        let y0 = bleed.bottom() - 46.0 + k as f32 * 4.6;
+        painter.rect_filled(Rect::from_min_max(Pos2::new(bleed.left(), y0), Pos2::new(bleed.right(), y0 + 5.2)), 0.0, Color32::from_rgba_unmultiplied(20, 22, 27, a));
     }
     // decorative stars and planet arcs
     let seed = 31u32;
@@ -169,8 +176,8 @@ pub fn render(app: &mut CroxApp, ui: &mut egui::Ui) {
             draw_rocket(ui, hr.right_top() + Vec2::new(-84.0, 70.0), 0.82);
         }
     }
-    // rounded corners mask
-    painter.rect_stroke(hr, 18.0, Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(255, 255, 255, 30)), StrokeKind::Inside);
+    // borde inferior sutil a sangre (sin caja redondeada cerrada como en Wand)
+    painter.line_segment([Pos2::new(bleed.left(), bleed.bottom()), Pos2::new(bleed.right(), bleed.bottom())], Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(255, 255, 255, 22)));
 
     let inner_w = avail - 36.0;
     let mut hero_ui = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_size(hr.min + Vec2::new(20.0, 16.0), Vec2::new(inner_w, hero_h - 30.0))).layout(Layout::top_down(egui::Align::Min)));

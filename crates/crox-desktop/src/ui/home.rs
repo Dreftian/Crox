@@ -284,7 +284,7 @@ struct LibraryCard {
 
 /// "Mis juegos" is the live library: only games currently installed in Steam or Epic appear.
 fn library_row(app: &mut CroxApp, ui: &mut egui::Ui, m: &HomeMetrics) {
-    let cards: Vec<LibraryCard> = app
+    let mut cards: Vec<LibraryCard> = app
         .state
         .games
         .iter()
@@ -297,6 +297,11 @@ fn library_row(app: &mut CroxApp, ui: &mut egui::Ui, m: &HomeMetrics) {
             accent: g.accent_rgb,
         })
         .collect();
+    cards.sort_by(|a, b| {
+        crate::app::wand_display_rank(a.steam_app_id)
+            .cmp(&crate::app::wand_display_rank(b.steam_app_id))
+            .then_with(|| a.title.to_lowercase().cmp(&b.title.to_lowercase()))
+    });
     if cards.is_empty() {
         let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), m.card_h), Sense::hover());
         let msg = "No se detectan juegos instalados en Steam o Epic Games. Instala uno y aparecerá aquí automáticamente.";

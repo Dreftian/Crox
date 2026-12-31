@@ -6,13 +6,15 @@ use crox_core::WandTheme;
 use crox_process::AudioCue;
 use egui::{Align2, Color32, CornerRadius, Margin, Pos2, Rect, RichText, Sense, Stroke, StrokeKind, Ui, Vec2};
 
-use crate::app::{CroxApp, SettingsSection};
+use crate::app::{AccountSub, CroxApp, SettingsSection};
 use crate::ui::{col, fid, truncated_galley, FONT_BOLD, FONT_EXTRA, FONT_SEMI, FONT_UI};
 
 const WHITE: Color32 = Color32::from_rgb(242, 244, 247);
 const MUTED: Color32 = Color32::from_rgb(154, 161, 172);
 const ROW_LINE: [u8; 3] = [36, 42, 51];
-const PANEL: [u8; 3] = [18, 21, 27];
+// Paleta medida en vivo sobre Wand 12.82.0 (10_config_*.png)
+const PANEL: [u8; 3] = [13, 15, 18]; // #0d0f12
+const RAIL_BG: [u8; 3] = [19, 20, 23]; // #131417
 
 const SECTIONS: [(SettingsSection, &str, &str); 7] = [
     (SettingsSection::General, "General", "General"),
@@ -68,7 +70,8 @@ pub fn render_overlay(app: &mut CroxApp, ctx: &egui::Context) {
             let compact = panel.width() < 980.0;
             let sep_x = panel.left() + 308.0;
             if !compact {
-                painter.line_segment([Pos2::new(sep_x, panel.top()), Pos2::new(sep_x, panel.bottom())], Stroke::new(1.0_f32, col([28, 32, 39])));
+                painter.rect_filled(Rect::from_min_max(panel.left_top(), Pos2::new(sep_x, panel.bottom())), 0.0, col(RAIL_BG));
+                painter.line_segment([Pos2::new(sep_x, panel.top()), Pos2::new(sep_x, panel.bottom())], Stroke::new(1.0_f32, col([31, 34, 40])));
             }
 
             let close_c = if compact {
@@ -123,23 +126,48 @@ pub fn render_overlay(app: &mut CroxApp, ctx: &egui::Context) {
                 scroll_rect = Rect::from_min_max(Pos2::new(panel.left() + 16.0, panel.top() + 98.0), Pos2::new(panel.right() - 16.0, panel.bottom() - 14.0));
             } else {
                 let nav_x = panel.left() + 38.0;
-                let nav_y = panel.top() + 68.0;
+                let mut ny = panel.top() + 68.0;
                 for (i, (sec, es, en)) in SECTIONS.iter().enumerate() {
-                    let rect = Rect::from_min_size(Pos2::new(nav_x, nav_y + i as f32 * 36.0), Vec2::new(236.0, 30.0));
+                    let rect = Rect::from_min_size(Pos2::new(nav_x, ny), Vec2::new(236.0, 30.0));
                     let resp = ui.interact(rect, ui.id().with(("crox_settings_nav", i)), Sense::click());
                     let active = app.settings_section == *sec;
                     if resp.hovered() && !active {
                         painter.rect_filled(rect, 8.0, Color32::from_white_alpha(7));
                     }
                     let label = if *sec == SettingsSection::Account {
-                        format!("›  {}", tr(lang, es, en))
+                        format!("{}  {}", if app.settings_account_expanded { "⌄" } else { "›" }, tr(lang, es, en))
                     } else {
                         tr(lang, es, en).to_string()
                     };
                     let color = if active { WHITE } else if resp.hovered() { col([214, 219, 227]) } else { col([166, 172, 183]) };
                     painter.text(Pos2::new(rect.left(), rect.center().y), Align2::LEFT_CENTER, label, fid(15.0, if active { FONT_BOLD } else { FONT_SEMI }), color);
                     if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
-                        app.settings_section = *sec;
+                        if *sec == SettingsSection::Account {
+                            app.settings_account_expanded = !app.settings_account_expanded;
+                            app.settings_section = SettingsSection::Account;
+                        } else {
+                            app.settings_section = *sec;
+                        }
+                    }
+                    ny += 36.0;
+                    if *sec == SettingsSection::Account && app.settings_account_expanded {
+                        for (si, (sub, ses, sen)) in [(AccountSub::Profile, "Perfil", "Profile"), (AccountSub::Billing, "Facturación", "Billing"), (AccountSub::Password, "Contraseña", "Password")].iter().enumerate() {
+                            let srect = Rect::from_min_size(Pos2::new(nav_x + 22.0, ny), Vec2::new(214.0, 29.0));
+                            let sresp = ui.interact(srect, ui.id().with(("crox_settings_acct_sub", si)), Sense::click());
+                            let sactive = active && app.settings_account_sub == *sub;
+                            if sactive {
+                                painter.rect_filled(srect, 7.0, Color32::from_white_alpha(12));
+                            } else if sresp.hovered() {
+                                painter.rect_filled(srect, 7.0, Color32::from_white_alpha(7));
+                            }
+                            let sc = if sactive { WHITE } else { col([158, 164, 176]) };
+                            painter.text(Pos2::new(srect.left() + 10.0, srect.center().y), Align2::LEFT_CENTER, tr(lang, ses, sen), fid(13.5, if sactive { FONT_BOLD } else { FONT_SEMI }), sc);
+                            if sresp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                                app.settings_section = SettingsSection::Account;
+                                app.settings_account_sub = *sub;
+                            }
+                            ny += 32.0;
+                        }
                     }
                 }
 
@@ -157,8 +185,18 @@ pub fn render_overlay(app: &mut CroxApp, ctx: &egui::Context) {
                 let (_, es, en) = SECTIONS.iter().find(|(s, _, _)| *s == app.settings_section).copied().unwrap_or((SettingsSection::General, "General", "General"));
                 let cx0 = panel.left() + 322.0;
                 let cx1 = (cx0 + 710.0).min(panel.right() - 60.0);
-                painter.text(Pos2::new(cx0 + 2.0, panel.top() + 64.0), Align2::LEFT_TOP, format!("{}  ›", tr(lang, "Configuración", "Settings")), fid(13.0, FONT_SEMI), col([170, 176, 187]));
-                painter.text(Pos2::new(cx0, panel.top() + 86.0), Align2::LEFT_TOP, tr(lang, es, en), fid(35.0, FONT_EXTRA), WHITE);
+                let (crumb, heading) = if app.settings_section == SettingsSection::Account {
+                    let sub = match app.settings_account_sub {
+                        AccountSub::Profile => tr(lang, "Perfil", "Profile"),
+                        AccountSub::Billing => tr(lang, "Facturación", "Billing"),
+                        AccountSub::Password => tr(lang, "Contraseña", "Password"),
+                    };
+                    (format!("{}  ›", tr(lang, "Mi cuenta", "My account")), sub)
+                } else {
+                    (format!("{}  ›", tr(lang, "Configuración", "Settings")), tr(lang, es, en))
+                };
+                painter.text(Pos2::new(cx0 + 2.0, panel.top() + 64.0), Align2::LEFT_TOP, crumb, fid(13.0, FONT_SEMI), col([170, 176, 187]));
+                painter.text(Pos2::new(cx0, panel.top() + 86.0), Align2::LEFT_TOP, heading, fid(35.0, FONT_EXTRA), WHITE);
                 scroll_rect = Rect::from_min_max(Pos2::new(cx0, panel.top() + 136.0), Pos2::new(cx1, panel.bottom() - 18.0));
             }
 
@@ -443,7 +481,7 @@ fn personalization(app: &mut CroxApp, ui: &mut Ui, changed: &mut bool, lang: Lan
         let alt_desc_es = if narrow { "Elige la tecla rápida para abrir la superposición del juego." } else { "Selecciona la tecla de acceso rápido usada para activar la superposición del juego." };
         let alt_desc_en = if narrow { "Choose the quick key that opens the in-game overlay." } else { "Select the shortcut used to open the in-game overlay." };
         row(ui, tr(lang, alt_title_es, alt_title_en), tr(lang, alt_desc_es, alt_desc_en), 78.0, |ui, rect| {
-            for (i, (val, label)) in [(false, "Alt+O"), (true, "Alt+`")].iter().enumerate() {
+            for (i, (val, label)) in [(false, "Alt+W"), (true, "Alt+`")].iter().enumerate() {
                 let r = Rect::from_min_size(Pos2::new(rect.right() - 168.0, rect.top() + 12.0 + i as f32 * 26.0), Vec2::new(168.0, 24.0));
                 if radio_line(ui, r, if *val { "alt_hotkey_b" } else { "alt_hotkey_a" }, s.overlay_hotkey_alt == *val, label) && s.overlay_hotkey_alt != *val {
                     s.overlay_hotkey_alt = *val; *changed = true;
@@ -475,6 +513,14 @@ fn personalization(app: &mut CroxApp, ui: &mut Ui, changed: &mut bool, lang: Lan
     {
         let s = &mut app.state.settings;
         toggle_row(ui, tr(lang, "Sonidos de los mods", "Mod sounds"), tr(lang, "Reproduce sonidos al activar un mod.", "Play sounds when toggling a mod."), 82.0, "mod_sounds", &mut s.mod_sounds, changed);
+    }
+    {
+        let mut vol = app.state.settings.mod_volume as f32;
+        row(ui, tr(lang, "Volumen de los mods", "Mod volume"), tr(lang, "Cambia el volumen de los sonidos de los mods.", "Change the volume of mod toggle sounds."), 70.0, |ui, rect| {
+            slider_row(ui, rect, "mod_volume", &mut vol, 0.0, 100.0, "", 0, changed);
+        });
+        let next_vol = vol.round().clamp(0.0, 100.0) as u8;
+        if next_vol != app.state.settings.mod_volume { app.state.settings.mod_volume = next_vol; *changed = true; }
     }
     ui.add_space(10.0);
     section_title(ui, tr(lang, "Tema y apariencia", "Theme and appearance"), tr(lang, "Paleta visual, animaciones y respuesta sonora de la interfaz.", "Visual palette, animations and interface sound feedback."));
@@ -577,6 +623,50 @@ fn highlights(app: &mut CroxApp, ui: &mut Ui, changed: &mut bool, lang: Language
         }
     });
     ui.add_space(10.0);
+    section_title(ui, tr(lang, "Configuración de captura", "Capture settings"), tr(lang, "Resolución, velocidad de fotogramas y fuentes de audio para cada momento destacado capturado.", "Resolution, frame rate and audio sources for each captured highlight."));
+    row(ui, tr(lang, "Calidad de vídeo", "Video quality"), tr(lang, "Preferencia local de resolución y tasa de fotogramas.", "Local resolution and frame rate preference."), 80.0, |ui, rect| {
+        let opts = vec![
+            (0usize, "1080p a 60fps".to_string()),
+            (1usize, "1080p a 30fps".to_string()),
+            (2usize, "720p a 30fps".to_string()),
+            (3usize, "360p a 24fps".to_string()),
+        ];
+        let cur = match app.state.settings.capture_quality.as_str() {
+            "1080p30" => "1080p a 30fps",
+            "720p30" => "720p a 30fps",
+            "360p24" => "360p a 24fps",
+            _ => "1080p a 60fps",
+        };
+        let r = Rect::from_center_size(Pos2::new(rect.right() - 120.0, rect.center().y), Vec2::new(210.0, 32.0));
+        if let Some(v) = combo(ui, r, "capture_quality", cur, &opts) {
+            app.state.settings.capture_quality = match v { 1 => "1080p30", 2 => "720p30", 3 => "360p24", _ => "1080p60" }.into();
+            *changed = true;
+        }
+    });
+    {
+        let s = &mut app.state.settings;
+        toggle_row(ui, tr(lang, "Micrófono", "Microphone"), tr(lang, "Incluir la entrada del micrófono (preferencia local).", "Include microphone input (local preference)."), 78.0, "capture_mic", &mut s.capture_mic, changed);
+    }
+    ui.add_space(12.0);
+    section_title(ui, tr(lang, "Nube y almacenamiento", "Cloud and storage"), tr(lang, "Dónde se guardan tus momentos destacados. Esta build almacena todo en local sin subir archivos.", "Where your highlights are stored. This build keeps everything local with no cloud uploads."));
+    {
+        let s = &mut app.state.settings;
+        toggle_row(ui, tr(lang, "Habilitar almacenamiento en la nube", "Enable cloud storage"), tr(lang, "Preferencia informativa: no existe backend remoto en esta compilación.", "Informational preference: no remote backend exists in this build."), 82.0, "cloud_storage", &mut s.cloud_storage_enabled, changed);
+    }
+    row(ui, tr(lang, "Cargas de momentos destacados", "Highlight uploads"), tr(lang, "Define cuándo sincronizar si se añade almacenamiento remoto.", "Choose when to sync when remote storage is available."), 102.0, |ui, rect| {
+        let opts = [("instant", tr(lang, "Instantáneamente", "Instantly")), ("on_close", tr(lang, "Cuando se cierre el juego", "When the game closes")), ("never", tr(lang, "Nunca", "Never"))];
+        for (i, (key, label)) in opts.iter().enumerate() {
+            let r = Rect::from_min_size(Pos2::new(rect.right() - 216.0, rect.top() + 8.0 + i as f32 * 27.0), Vec2::new(216.0, 24.0));
+            if radio_line(ui, r, &format!("upload_{key}"), app.state.settings.cloud_upload_mode == *key, label) && app.state.settings.cloud_upload_mode != *key {
+                app.state.settings.cloud_upload_mode = (*key).into(); *changed = true;
+            }
+        }
+    });
+    {
+        let s = &mut app.state.settings;
+        toggle_row(ui, tr(lang, "Conservar copias locales después de la carga", "Keep local copies after upload"), tr(lang, "Mantiene los archivos en tu carpeta de capturas local.", "Keep files inside your local captures folder."), 82.0, "keep_local", &mut s.keep_local_after_upload, changed);
+    }
+    ui.add_space(10.0);
     ui.label(RichText::new(tr(lang, "Los archivos .mp4/.mkv/.webm/.png/.jpg de esta carpeta aparecen en Mejores momentos y se pueden reproducir o eliminar desde Crox.", "Media files (.mp4/.mkv/.webm/.png/.jpg) in this folder appear under Highlights and can be played or removed from Crox.")).color(col([132, 140, 153])).size(11.5));
 }
 
@@ -663,6 +753,33 @@ fn accessibility(app: &mut CroxApp, ui: &mut Ui, changed: &mut bool, lang: Langu
 }
 
 fn account(app: &mut CroxApp, ui: &mut Ui, changed: &mut bool, lang: Language) {
+    match app.settings_account_sub {
+        AccountSub::Billing => {
+            let plan = if app.state.pro_demo_active { format!("Crox PRO Demo ({})", app.state.pro_plan) } else { tr(lang, "Crox Gratis (local)", "Crox Free (local)").to_string() };
+            row(ui, tr(lang, "Plan actual", "Current plan"), &plan, 88.0, |ui, rect| {
+                let b = Rect::from_center_size(Pos2::new(rect.right() - 92.0, rect.center().y), Vec2::new(164.0, 34.0));
+                if button(ui, b, tr(lang, "Ver planes PRO", "View PRO plans"), true) {
+                    app.show_settings_overlay = false;
+                    app.show_pro_modal = true;
+                }
+            });
+            row(ui, tr(lang, "Facturación y pagos", "Billing and payments"), tr(lang, "Crox es una build local sin cobros, tarjetas ni servidor de suscripciones.", "Crox is a local build with no charges, cards or subscription server."), 88.0, |_, _| {});
+            return;
+        }
+        AccountSub::Password => {
+            row(ui, tr(lang, "Seguridad local", "Local security"), tr(lang, "Crox no usa cuenta en la nube ni almacena contraseñas. Todo se guarda en state.json en este equipo.", "Crox uses no cloud account and stores no passwords. Everything lives in state.json on this computer."), 98.0, |ui, rect| {
+                let b = Rect::from_center_size(Pos2::new(rect.right() - 92.0, rect.center().y), Vec2::new(164.0, 34.0));
+                if button(ui, b, tr(lang, "Abrir carpeta", "Open folder"), false) {
+                    let display = app.config_path_display();
+                    if let Some(dir) = std::path::Path::new(&display).parent() {
+                        let _ = crox_process::open_folder(&dir.to_string_lossy(), true);
+                    }
+                }
+            });
+            return;
+        }
+        AccountSub::Profile => {}
+    }
     row(ui, tr(lang, "Nombre de perfil", "Profile name"), tr(lang, "Nombre visible en la barra superior y en los informes locales.", "Display name shown in the title bar and local reports."), 86.0, |ui, rect| {
         let narrow = rect.width() < 560.0;
         let r = if narrow { Rect::from_center_size(Pos2::new(rect.right() - 86.0, rect.center().y + 8.0), Vec2::new(168.0, 30.0)) } else { Rect::from_center_size(Pos2::new(rect.right() - 130.0, rect.center().y), Vec2::new(244.0, 34.0)) };
@@ -701,9 +818,18 @@ fn account(app: &mut CroxApp, ui: &mut Ui, changed: &mut bool, lang: Language) {
 fn notifications(app: &mut CroxApp, ui: &mut Ui, changed: &mut bool, lang: Language) {
     let s = &mut app.state.settings;
     toggle_row(ui, tr(lang, "Notificaciones", "Notifications"), tr(lang, "Activa o silencia todos los avisos de Crox.", "Enable or mute all Crox notifications."), 86.0, "notif_all", &mut s.notifications_enabled, changed);
+    toggle_row(ui, tr(lang, "Avisos de inicio de juego", "Game launch prompts"), tr(lang, "Te ofrece mods cuando inicias un juego compatible fuera de Crox.", "Offers mods when you launch a supported game outside Crox."), 86.0, "notif_launch", &mut s.notify_game_launch, changed);
+    toggle_row(ui, tr(lang, "Alertas de juegos nuevos", "New game alerts"), tr(lang, "Avísame cuando un juego que instale funcione con Crox.", "Notify me when a game I install works with Crox."), 86.0, "notif_new", &mut s.notify_new_games, changed);
     toggle_row(ui, tr(lang, "Actualizaciones de juegos y biblioteca", "Game and library updates"), tr(lang, "Avisa cuando un juego instalado cambia de versión o se añade a la biblioteca.", "Notify when an installed game changes version or is added to the library."), 92.0, "notif_upd", &mut s.notify_updates, changed);
     toggle_row(ui, tr(lang, "Momentos destacados y capturas", "Highlights and captures"), tr(lang, "Avisa cuando se guarda un clip o un momento destacado nuevo.", "Notify when a new clip or highlight is saved."), 92.0, "notif_hl", &mut s.notify_highlights, changed);
     toggle_row(ui, tr(lang, "Sonido de notificación", "Notification sound"), tr(lang, "Reproduce un aviso sonoro al mostrar una notificación.", "Play a sound cue when a notification is shown."), 86.0, "notif_snd", &mut s.notify_sound, changed);
+    let followed: Vec<String> = app.state.games.iter().filter(|g| g.followed).map(|g| g.title.clone()).collect();
+    let followed_desc = if followed.is_empty() {
+        tr(lang, "No sigues ningún juego.", "You are not following any games.").to_string()
+    } else {
+        followed.join(", ")
+    };
+    row(ui, tr(lang, "Juegos que sigues", "Games you follow"), &followed_desc, 78.0, |_, _| {});
     row(ui, tr(lang, "Probar notificación", "Test notification"), tr(lang, "Muestra un aviso de ejemplo en la esquina inferior derecha.", "Show a sample notification in the bottom-right corner."), 86.0, |ui, rect| {
         let narrow = rect.width() < 560.0;
         let b = if narrow { Rect::from_center_size(Pos2::new(rect.right() - 86.0, rect.center().y + 8.0), Vec2::new(168.0, 30.0)) } else { Rect::from_center_size(Pos2::new(rect.right() - 104.0, rect.center().y), Vec2::new(188.0, 34.0)) };

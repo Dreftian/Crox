@@ -124,4 +124,18 @@ mod tests {
         assert_eq!(loaded.games[0].id, "custom-mine");
         let _ = fs::remove_dir_all(&dir);
     }
+
+    #[test]
+    fn wand_113_settings_fields_default_on_legacy_json() {
+        let raw = r#"{"catalog_rev":3,"settings":{"language":"Es"}}"#;
+        let parsed: AppState = serde_json::from_str(raw).expect("legacy json should deserialize");
+        assert_eq!(parsed.settings.mod_volume, 50);
+        assert_eq!(parsed.settings.capture_quality, "1080p60");
+        assert!(!parsed.settings.capture_mic);
+        assert!(!parsed.settings.cloud_storage_enabled);
+        assert_eq!(parsed.settings.cloud_upload_mode, "on_close");
+        assert!(parsed.settings.keep_local_after_upload);
+        assert!(parsed.settings.notify_game_launch);
+        assert!(parsed.settings.notify_new_games);
+    }
 }

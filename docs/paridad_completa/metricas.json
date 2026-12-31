@@ -1,0 +1,146 @@
+[
+  {
+    "pantalla": "Inicio",
+    "clave": "01_inicio",
+    "estado": "ok",
+    "mad": 36.01,
+    "pct_distintos": 38.88,
+    "correlacion_luma": 0.4695
+  },
+  {
+    "pantalla": "Menu de perfil",
+    "clave": "07_menu_perfil",
+    "estado": "ok",
+    "mad": 31.11,
+    "pct_distintos": 37.79,
+    "correlacion_luma": 0.4258
+  },
+  {
+    "pantalla": "Configuracion: General",
+    "clave": "10_config_general",
+    "estado": "ok",
+    "mad": 9.4,
+    "pct_distintos": 8.49,
+    "correlacion_luma": 0.1154
+  },
+  {
+    "pantalla": "Configuracion: Personalizacion",
+    "clave": "11_config_personalizacion",
+    "estado": "ok",
+    "mad": 8.54,
+    "pct_distintos": 7.36,
+    "correlacion_luma": 0.2737
+  },
+  {
+    "pantalla": "Configuracion: Momentos destacados",
+    "clave": "12_config_momentos_destacados",
+    "estado": "ok",
+    "mad": 11.01,
+    "pct_distintos": 8.41,
+    "correlacion_luma": 0.1196
+  },
+  {
+    "pantalla": "Configuracion: Historial de sesiones",
+    "clave": "13_config_historial_sesiones",
+    "estado": "ok",
+    "mad": 4.31,
+    "pct_distintos": 3.44,
+    "correlacion_luma": 0.3015
+  },
+  {
+    "pantalla": "Configuracion: Accesibilidad",
+    "clave": "14_config_accesibilidad",
+    "estado": "ok",
+    "mad": 6.91,
+    "pct_distintos": 6.95,
+    "correlacion_luma": 0.2092
+  },
+  {
+    "pantalla": "Configuracion: Notificaciones",
+    "clave": "15_config_notificaciones",
+    "estado": "ok",
+    "mad": 6.33,
+    "pct_distintos": 5.22,
+    "correlacion_luma": 0.2232
+  },
+  {
+    "pantalla": "Configuracion: Mi cuenta (Perfil)",
+    "clave": "16_config_mi_cuenta",
+    "estado": "ok",
+    "mad": 5.09,
+    "pct_distintos": 4.2,
+    "correlacion_luma": 0.1374
+  },
+  {
+    "pantalla": "Configuracion: Facturacion",
+    "clave": "17_config_facturacion",
+    "estado": "ok",
+    "mad": 5.35,
+    "pct_distintos": 4.71,
+    "correlacion_luma": 0.2111
+  },
+  {
+    "pantalla": "Configuracion: Contrasena",
+    "clave": "18_config_contrasena",
+    "estado": "ok",
+    "mad": 3.15,
+    "pct_distintos": 2.56,
+    "correlacion_luma": 0.2968
+  },
+  {
+    "pantalla": "Mapas",
+    "clave": "20_mapas",
+    "estado": "ok",
+    "mad": 36.71,
+    "pct_distintos": 38.39,
+    "correlacion_luma": 0.2576
+  },
+  {
+    "pantalla": "Explorador de mapa (RE4)",
+    "clave": "21_mapa_explorador_re4",
+    "estado": "ok",
+    "mad": 32.35,
+    "pct_distintos": 26.56,
+    "correlacion_luma": 0.0678
+  },
+  {
+    "pantalla": "Mejores momentos",
+    "clave": "22_mejores_momentos",
+    "estado": "ok",
+    "mad": 64.94,
+    "pct_distintos": 49.41,
+    "correlacion_luma": -0.0784
+  },
+  {
+    "pantalla": "Crox Pro / Wand Pro",
+    "clave": "23_wand_pro",
+    "estado": "ok",
+    "mad": 60.35,
+    "pct_distintos": 45.23,
+    "correlacion_luma": -0.0029
+  },
+  {
+    "pantalla": "Biblioteca",
+    "clave": "24_biblioteca",
+    "estado": "ok",
+    "mad": 33.5,
+    "pct_distintos": 30.53,
+    "correlacion_luma": 0.2565
+  },
+  {
+    "pantalla": "Pulse",
+    "clave": "25_pulse",
+    "estado": "ok",
+    "mad": 33.65,
+    "pct_distintos": 38.32,
+    "correlacion_luma": 0.2458
+  },
+  {
+    "pantalla": "Ficha RE Revelations 2",
+    "clave": "30_ficha_re2",
+    "estado": "ok",
+    "mad": 28.73,
+    "pct_distintos": 21.56,
+    "correlacion_luma": 0.3119
+  }
+]

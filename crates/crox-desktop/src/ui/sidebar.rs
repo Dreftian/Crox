@@ -191,7 +191,13 @@ pub fn render(app: &mut CroxApp, ctx: &egui::Context) {
                     egui::ScrollArea::vertical().id_salt("crox_sidebar_games_scroll").auto_shrink([false, false]).scroll_bar_visibility(vis).show(ui, |ui| {
                         ui.spacing_mut().item_spacing = egui::vec2(0.0, 0.0);
                         let child_painter = ui.painter().clone();
-                        for game in app.state.games.iter().filter(|g| !g.mods.is_empty()) {
+                        let mut sidebar_games: Vec<_> = app.state.games.iter().filter(|g| !g.mods.is_empty()).collect();
+                        sidebar_games.sort_by(|a, b| {
+                            crate::app::wand_display_rank(a.steam_app_id)
+                                .cmp(&crate::app::wand_display_rank(b.steam_app_id))
+                                .then_with(|| a.title.to_lowercase().cmp(&b.title.to_lowercase()))
+                        });
+                        for game in sidebar_games {
                             let (row, resp) = ui.allocate_exact_size(egui::vec2(w, row_h), Sense::click());
                             let selected = matches!(&app.route, Route::Game(cur) if cur == &game.id);
                             let motion = app.motion_enabled();

@@ -1620,6 +1620,56 @@ pub fn render(app: &mut CroxApp, ui: &mut Ui, game_id: &str) {
             rp.rect_filled(lower, 0.0, Color32::from_rgb(38, 41, 45));
             let banner_h = 44.0;
             let banner = Rect::from_min_max(pos2(lower.left(), lower.bottom() - banner_h), lower.max);
+            // Bloques de Wand 12.82.0 en el panel derecho: Vídeo, Sugerir mod y créditos del trainer.
+            let mut ry = lower.top() + 14.0;
+            let rw = lower.width() - 24.0;
+            if ry + 118.0 < banner.top() {
+                let vcard = Rect::from_min_size(pos2(lower.left() + 12.0, ry), vec2(rw, 114.0));
+                rp.rect_filled(vcard, 10.0, Color32::from_rgb(30, 33, 38));
+                rp.rect_stroke(vcard, 10.0, Stroke::new(1.0_f32, rgba(255, 255, 255, 16)), StrokeKind::Inside);
+                rp.text(pos2(vcard.left() + 14.0, vcard.top() + 16.0), Align2::LEFT_CENTER, crox_core::i18n::tr(lang, "Vídeo", "Video"), fid(13.0, FONT_BOLD), WHITE);
+                rp.text(pos2(vcard.left() + 14.0, vcard.top() + 42.0), Align2::LEFT_CENTER, crox_core::i18n::tr(lang, "Capturar clip", "Capture clip"), fid(11.8, FONT_SEMI), rgba(255, 255, 255, 200));
+                let dur = format!("{} s", app.state.settings.clip_buffer_secs);
+                rp.text(pos2(vcard.left() + 14.0, vcard.top() + 62.0), Align2::LEFT_CENTER, format!("{}: {dur}  ·  Ctrl+\\", crox_core::i18n::tr(lang, "Duración", "Duration")), fid(10.8, FONT_SEMI), rgba(255, 255, 255, 130));
+                let rec_r = Rect::from_min_size(pos2(vcard.right() - 88.0, vcard.top() + 30.0), vec2(74.0, 26.0));
+                let rec_resp = re.interact(rec_r, re.id().with("gd_rail_record"), Sense::click());
+                rp.rect_filled(rec_r, 13.0, if rec_resp.hovered() { Color32::from_rgb(246, 255, 96) } else { YELLOW });
+                rp.text(rec_r.center(), Align2::CENTER_CENTER, crox_core::i18n::tr(lang, "GRABAR", "RECORD"), fid(10.0, FONT_EXTRA), INK);
+                if rec_resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                    app.notify(crox_core::i18n::tr(lang, "Usa Ctrl+\\ o la carpeta de capturas en Configuración → Momentos destacados.", "Use Ctrl+\\ or the captures folder under Settings → Highlights."), false);
+                }
+                let cfg_r = Rect::from_min_size(pos2(vcard.left() + 14.0, vcard.bottom() - 32.0), vec2(rw - 28.0, 24.0));
+                let cfg_resp = re.interact(cfg_r, re.id().with("gd_rail_vid_cfg"), Sense::click());
+                rp.rect_filled(cfg_r, 7.0, if cfg_resp.hovered() { rgba(255, 255, 255, 22) } else { rgba(255, 255, 255, 12) });
+                rp.text(cfg_r.center(), Align2::CENTER_CENTER, crox_core::i18n::tr(lang, "CONFIGURACIÓN DE VÍDEO", "VIDEO SETTINGS"), fid(9.6, FONT_BOLD), rgba(255, 255, 255, 215));
+                if cfg_resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                    app.settings_section = crate::app::SettingsSection::Highlights;
+                    app.show_settings_overlay = true;
+                }
+                ry += 126.0;
+            }
+            if ry + 86.0 < banner.top() {
+                let icard = Rect::from_min_size(pos2(lower.left() + 12.0, ry), vec2(rw, 82.0));
+                rp.rect_filled(icard, 10.0, Color32::from_rgb(30, 33, 38));
+                rp.rect_stroke(icard, 10.0, Stroke::new(1.0_f32, rgba(255, 255, 255, 16)), StrokeKind::Inside);
+                rp.text(pos2(icard.left() + 14.0, icard.top() + 18.0), Align2::LEFT_CENTER, crox_core::i18n::tr(lang, "¿Se te ha ocurrido una idea?", "Got an idea?"), fid(12.2, FONT_BOLD), WHITE);
+                rp.text(pos2(icard.left() + 14.0, icard.top() + 36.0), Align2::LEFT_CENTER, crox_core::i18n::tr(lang, "¡Dinos qué quieres que creemos!", "Tell us what to build next!"), fid(10.8, FONT_SEMI), rgba(255, 255, 255, 145));
+                let sbtn = Rect::from_min_size(pos2(icard.left() + 14.0, icard.bottom() - 32.0), vec2(124.0, 24.0));
+                let sresp = re.interact(sbtn, re.id().with("gd_rail_suggest"), Sense::click());
+                rp.rect_filled(sbtn, 12.0, if sresp.hovered() { rgba(255, 255, 255, 26) } else { rgba(255, 255, 255, 15) });
+                rp.text(sbtn.center(), Align2::CENTER_CENTER, crox_core::i18n::tr(lang, "Sugerir un mod", "Suggest a mod"), fid(10.2, FONT_BOLD), WHITE);
+                if sresp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                    app.game_tab = GameTab::Tools;
+                }
+                ry += 94.0;
+            }
+            if ry + 54.0 < banner.top() {
+                let players = if game.players_label.trim().is_empty() { "10 k+" } else { game.players_label.as_str() };
+                let creator = if game.creator.trim().is_empty() { "Crox" } else { game.creator.as_str() };
+                rp.text(pos2(lower.left() + 14.0, ry + 8.0), Align2::LEFT_CENTER, format!("{}  {players}", crox_core::i18n::tr(lang, "Jugado por", "Played by")), fid(11.0, FONT_SEMI), rgba(255, 255, 255, 155));
+                rp.text(pos2(lower.left() + 14.0, ry + 26.0), Align2::LEFT_CENTER, format!("{}  {creator}", crox_core::i18n::tr(lang, "Creado por", "Created by")), fid(11.0, FONT_SEMI), rgba(255, 255, 255, 155));
+                rp.text(pos2(lower.left() + 14.0, ry + 44.0), Align2::LEFT_CENTER, crox_core::i18n::tr(lang, "¿Tienes una pregunta?  Debate ↗", "Got a question?  Discuss ↗"), fid(10.6, FONT_SEMI), rgba(255, 255, 255, 120));
+            }
             rp.line_segment([pos2(banner.left() + 10.0, banner.top()), pos2(banner.right() - 10.0, banner.top())], Stroke::new(1.0_f32, rgba(255, 255, 255, 14)));
             let promo = crox_core::i18n::tr(lang, "Elimina anuncios con Crox", "Remove ads with Crox");
             let pfont = fid(11.8, FONT_BOLD);

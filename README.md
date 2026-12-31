@@ -1,19 +1,19 @@
-# Crox 1.12.1
+# Crox 1.13.0
 
 **Tus juegos. Tus mods. Sin límites.**  
 Aplicación de escritorio nativa para Windows escrita en **Rust** (egui/eframe), con una landing web en **React + JSX** y una página **Crox Pro** original. Inspirada en la experiencia de usuario de Wand 12.82.0, sin Electron ni dependencias de su backend.
 
-[![Release](https://img.shields.io/badge/release-v1.12.1-39d8d9)](https://github.com/Dreftian/Crox/releases/tag/v1.12.1)
+[![Release](https://img.shields.io/badge/release-v1.13.0-39d8d9)](https://github.com/Dreftian/Crox/releases/tag/v1.13.0)
 [![Rust](https://img.shields.io/badge/Rust-1.85%2B%20%7C%20Windows%20x64-ea5b1c)](https://github.com/Dreftian/Crox)
-[![Tests](https://img.shields.io/badge/tests-35%20passing-34d399)](https://github.com/Dreftian/Crox/actions)
+[![Tests](https://img.shields.io/badge/tests-36%20passing-34d399)](https://github.com/Dreftian/Crox/actions)
 [![License](https://img.shields.io/badge/license-MIT-7c5cff)](LICENSE)
 
 - **Repositorio:** https://github.com/Dreftian/Crox
 - **Landing (GitHub Pages):** https://dreftian.github.io/Crox/
-- **Instalador:** [Crox-Setup-1.12.1.exe](https://github.com/Dreftian/Crox/releases/download/v1.12.1/Crox-Setup-1.12.1.exe) — tamaños y SHA-256 exactos en la página de la release
-- **ZIP portable:** [Crox-1.12.1-portable-win64.zip](https://github.com/Dreftian/Crox/releases/download/v1.12.1/Crox-1.12.1-portable-win64.zip)
+- **Instalador:** [Crox-Setup-1.13.0.exe](https://github.com/Dreftian/Crox/releases/download/v1.13.0/Crox-Setup-1.13.0.exe) — tamaños y SHA-256 exactos en la página de la release
+- **ZIP portable:** [Crox-1.13.0-portable-win64.zip](https://github.com/Dreftian/Crox/releases/download/v1.13.0/Crox-1.13.0-portable-win64.zip)
 
-> ### Estado real del motor en Crox 1.12.1 (leer primero)
+> ### Estado real del motor en Crox 1.13.0 (leer primero)
 > Crox tiene un motor nativo en Rust con escrituras verificadas, hooks inline x86 propios y Lua 5.4 embebido. En **Resident Evil Revelations 2 (Steam v5.00, x86)** hay **7 de 8 controles habilitados**:
 > - **Datos congelados/verificados en memoria (4):** Salud ilimitada (`jjd84fso`; prueba de 540→1000 y reposición tras daño), BP ilimitados (`btiie89b`, 9.999.999), Oro ilimitado (`9qhqe2ql`, 9.999.999) y **Puntos de Habilidad ilimitados (`7huorm9n`, pRaidBase+0xC1D8: 20→9.999.999 en la sesión real; antes usaba un hook de lectura que no funcionaba)**.
 > - **Hooks inline x86 propios (5 sitios para 3 mods):** Sin Recargar (`9qtu0axl`, **RVA 0x313585**, retorno normal de la función de gasto de munición llamada desde 0x714fc0; confirmado en partida por el usuario), Matar Rápido (`l79xdb9y`, RVA 0x42AFD3, daño 100.000; confirmado en partida) y **Objetos ilimitados (`7ce0se0e`) con tres hooks**: lectura de objeto al usarlo (`itemReadOnUse-c`, RVA 0x5951AA, 5 B; hierbas, torniquetes, desinfectante, bolsa de munición y subarmas), uso de habilidades (`skillChkZeroOnUse`, RVA 0x2DEF3F, 6 B) y lanzamiento de subarma (`subWeaponWriteOnThrow`, RVA 0x3152C8, 5 B). Los dos últimos se añadieron en 1.12.1 a partir de los scripts públicos Inf. Herb / Inf. Sub-Weapon / Skill de la misma tabla; el conjunto se instala en bloque y se deshace completo si una receta falla. El efecto de Sin Recargar y Objetos ilimitados sigue pendiente de confirmación en una partida cargada; si algo no responde como esperas, abre el icono amarillo «i» para ver exactamente qué cambia.
@@ -21,6 +21,14 @@ Aplicación de escritorio nativa para Windows escrita en **Rust** (egui/eframe),
 > - **Icono amarillo de información:** aparece en los mods que traen explicación (como en Wand; en RE Revelations 2 ninguno la trae, así que no se muestra). Cuando está presente, pulsa el círculo `i` para abrir una tarjeta con qué hace, su estado, atajo, rango/paso si es numérico y si el motor lo admite en tu versión.
 >
 > Crox **no usa DLL empaquetadas de Wand/WeMod, no elude autenticación ni pagos y no inyecta una DLL en el juego**. Crox Pro es una demostración local sin cobros. La consola Lua está integrada (perfil → Scripts Lua) y limita cada ejecución a 3 s.
+
+## Novedades de Crox 1.13.0 — auditoría completa Wand 12.82.0 (18/18 pares)
+- **Auditoría automatizada completa:** capturas `1440×825` de Wand 12.82.0 navegadas por UI Automation (29 pantallas + 10 fichas de juego) y 18/18 pares lado a lado con Crox mediante `CROX_QA_VIEW` + `PrintWindow`. Informe y métricas en [`docs/paridad_completa/README.md`](docs/paridad_completa/README.md) y [`HALLAZGOS.md`](docs/paridad_completa/HALLAZGOS.md).
+- **Configuración exacta:** paleta medida de Wand (`#131417` rail / `#0d0f12` contenido), `Mi cuenta` desplegable (`Perfil`, `Facturación`, `Contraseña`), atajo `Alt+W`, slider `Volumen de los mods` (0–100), secciones `Configuración de captura` y `Nube y almacenamiento` (preferencias locales honestas), y en `Notificaciones` los avisos de inicio/nuevos juegos y lista real `Juegos que sigues`.
+- **Orden unificado:** `MIS JUEGOS` en Inicio y Sidebar comparten `wand_display_rank` con Biblioteca (RE Revelations 2 primero). Confirmados los 8 juegos con pestaña Mapa en Wand.
+- **Ficha de juego, Pulse y Momentos:** rail derecho de la ficha con tarjetas `Vídeo` (`GRABAR`, `CONFIGURACIÓN DE VÍDEO`), `¿Se te ha ocurrido una idea?` (`Sugerir un mod`) y créditos; banner morado a sangre en Pulse; selectores `⌄` y aviso de Destacados automáticos en Mejores momentos.
+- **Pruebas:** **36/36 tests automáticos pasan** (13 core + 17 process + 6 desktop), 3 `live_*` ignorados (RE2 no estaba abierto en esta ronda), 0 avisos.
+- **Límites vigentes:** mapas sin teselas con copyright de Wand, sin backend nube/pagos/OBS, Mega XP y otros 12 juegos (392 controles) bloqueados, sin x64.
 
 ## Novedades de Crox 1.12.1 — Objetos ilimitados cubre también habilidades y subarmas
 - **Tres hooks para un mismo mod:** `7ce0se0e` ahora instala `itemReadOnUse-c` (RVA 0x5951AA), `skillChkZeroOnUse` (RVA 0x2DEF3F; mantiene al menos 2 usos si la habilidad no es infinita -1) y `subWeaponWriteOnThrow` (RVA 0x3152C8; garantiza 1 carga al lanzar una subarma). Antes solo se parcheaba el primero, por lo que subarmas y habilidades podían agotarse aunque los objetos de curación no.

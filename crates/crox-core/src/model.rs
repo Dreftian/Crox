@@ -281,6 +281,9 @@ fn default_opacity() -> f32 { 0.9 }
 fn d_true() -> bool { true }
 fn d_stable() -> String { "stable".into() }
 fn d_30() -> u32 { 30 }
+fn d_50_u8() -> u8 { 50 }
+fn d_1080p60() -> String { "1080p60".into() }
+fn d_on_close() -> String { "on_close".into() }
 fn d_account() -> String {
     std::env::var("USERNAME").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| "Jugador".into())
 }
@@ -383,6 +386,23 @@ pub struct AppSettings {
     pub highlight_pins_on_map: bool,
     #[serde(default = "d_true")]
     pub auto_highlight_events: bool,
+    // --- Crox 1.13: additional live Wand 12.82.0 settings parity ---
+    #[serde(default = "d_50_u8")]
+    pub mod_volume: u8,
+    #[serde(default = "d_1080p60")]
+    pub capture_quality: String,
+    #[serde(default)]
+    pub capture_mic: bool,
+    #[serde(default)]
+    pub cloud_storage_enabled: bool,
+    #[serde(default = "d_on_close")]
+    pub cloud_upload_mode: String,
+    #[serde(default = "d_true")]
+    pub keep_local_after_upload: bool,
+    #[serde(default = "d_true")]
+    pub notify_game_launch: bool,
+    #[serde(default = "d_true")]
+    pub notify_new_games: bool,
 }
 
 impl Default for AppSettings {
@@ -440,6 +460,14 @@ impl Default for AppSettings {
             mod_sounds: true,
             highlight_pins_on_map: true,
             auto_highlight_events: true,
+            mod_volume: 50,
+            capture_quality: "1080p60".into(),
+            capture_mic: false,
+            cloud_storage_enabled: false,
+            cloud_upload_mode: "on_close".into(),
+            keep_local_after_upload: true,
+            notify_game_launch: true,
+            notify_new_games: true,
         }
     }
 }

@@ -277,6 +277,7 @@ fn library_row(app: &mut CroxApp, ui: &mut egui::Ui, m: &HomeMetrics) {
         .state
         .games
         .iter()
+        .filter(|g| !g.mods.is_empty())
         .map(|g| LibraryCard {
             id: g.id.clone(),
             title: g.title.clone(),

@@ -1,17 +1,17 @@
-# Crox 1.8.1
+# Crox 1.8.2
 
 **Tus juegos. Tus mods. Sin límites.**  
 Aplicación de escritorio nativa para Windows escrita en **Rust** (egui/eframe), con una landing web en **React + JSX** y una página **Crox Pro** original. Inspirada en la experiencia de usuario de Wand 12.82.0, sin Electron ni dependencias de su backend.
 
-[![Release](https://img.shields.io/badge/release-v1.8.1-39d8d9)](https://github.com/Dreftian/Crox/releases/tag/v1.8.1)
+[![Release](https://img.shields.io/badge/release-v1.8.2-39d8d9)](https://github.com/Dreftian/Crox/releases/tag/v1.8.2)
 [![Rust](https://img.shields.io/badge/Rust-1.85%2B%20%7C%20Windows%20x64-ea5b1c)](https://github.com/Dreftian/Crox)
 [![Tests](https://img.shields.io/badge/tests-33%20passing-34d399)](https://github.com/Dreftian/Crox/actions)
 [![License](https://img.shields.io/badge/license-MIT-7c5cff)](LICENSE)
 
 - **Repositorio:** https://github.com/Dreftian/Crox
 - **Landing (GitHub Pages):** https://dreftian.github.io/Crox/
-- **Instalador:** [Crox-Setup-1.8.1.exe](https://github.com/Dreftian/Crox/releases/download/v1.7.0/Crox-Setup-1.8.1.exe) — tamaños y SHA-256 exactos en la página de la release
-- **ZIP portable:** [Crox-1.8.1-portable-win64.zip](https://github.com/Dreftian/Crox/releases/download/v1.7.0/Crox-1.8.1-portable-win64.zip)
+- **Instalador:** [Crox-Setup-1.8.2.exe](https://github.com/Dreftian/Crox/releases/download/v1.7.0/Crox-Setup-1.8.2.exe) — tamaños y SHA-256 exactos en la página de la release
+- **ZIP portable:** [Crox-1.8.2-portable-win64.zip](https://github.com/Dreftian/Crox/releases/download/v1.7.0/Crox-1.8.2-portable-win64.zip)
 
 > ### Estado real del motor en Crox 1.7.0 (leer primero)
 > Crox 1.7 añade a su motor nativo en Rust **hooks inline x86 propios** y un **intérprete Lua 5.4 embebido**. En **Resident Evil Revelations 2 (Steam v5.00, x86)** hay **7 de 8 controles habilitados**:
@@ -22,6 +22,12 @@ Aplicación de escritorio nativa para Windows escrita en **Rust** (egui/eframe),
 > Crox **no usa DLL empaquetadas de Wand/WeMod, no elude autenticación ni pagos y no inyecta una DLL en el juego**. Crox Pro es una demostración local sin cobros. Los scripts Lua se ejecutan desde la CLI/ejemplos; todavía no hay editor dentro de la app ni límite de instrucciones.
 
 ---
+
+## Novedades de Crox 1.8.2 — ajustes visuales y juegos sin mods
+
+- **Pro:** las reseñas de la banda verde ahora se ajustan en varias líneas dentro de cada tarjeta (layout con ancho máximo), sin desbordar el banner.
+- **Mods:** los botones de atajo ya no están pegados al borde; se añadió margen derecho real, iconos de fijar/eliminar siempre visibles y fuera de la zona del botón de atajo (se corrige también la superposición de áreas clicables). En modo compacto el atajo tiene 16 px de margen.
+- **Juegos sin mods:** la barra lateral y la fila «Mis juegos» muestran solo los 13 juegos con soporte; Aniimo y Dota 2 quedan en Biblioteca → «Iniciar sin mods». Si se abren por búsqueda, ven una página dedicada con portada oficial, mensaje «Iniciar sin mods» y botón de lanzamiento sin inyección, sin lista de mods vacía ni fondo de bloques de color. Se usa la cabecera oficial de Aniimo descargada de Steam.
 
 ## Novedades de Crox 1.8.1 — corrección del hook Matar Rápido
 

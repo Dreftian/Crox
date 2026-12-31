@@ -60,6 +60,16 @@ pub fn paint_background(app: &CroxApp, ctx: &egui::Context) {
         game.accent_rgb[2],
     );
     let ratio = screen.width() / screen.height().max(1.0);
+    if game.mods.is_empty() {
+        if let Some(tid) = game.steam_app_id.and_then(|a| app.art.cover(a)) {
+            let cw = (screen.width() * 0.56).min(900.0);
+            let ch = cw * 215.0 / 460.0;
+            let dst = Rect::from_min_size(pos2(screen.right() - cw, screen.top() + 120.0), vec2(cw, ch));
+            painter.image(tid, dst, Rect::from_min_max(Pos2::ZERO, pos2(1.0, 1.0)), Color32::from_white_alpha(235));
+        }
+        vertical_gradient(&painter, screen, rgba(12, 15, 22, 205), rgba(9, 11, 16, 252));
+        return;
+    }
     let detail = game.steam_app_id.and_then(|a| app.art.detail(a));
     let tid = detail.or_else(|| game.steam_app_id.and_then(|a| app.art.row(a)));
     if let Some(tid) = tid {
@@ -892,7 +902,7 @@ fn render_compact(
                 let cy = row_rect.center().y;
                 draw_bolt(&lp, pos2(row_rect.left() + 16.0, cy), rgba(255, 255, 255, 155));
                 let right = row_rect.right();
-                let hotkey_rect = Rect::from_min_size(pos2(right - 50.0, cy - 13.0), vec2(44.0, 26.0));
+                let hotkey_rect = Rect::from_min_size(pos2(right - 60.0, cy - 13.0), vec2(44.0, 26.0));
                 let hk_resp = le.interact(hotkey_rect, le.id().with(("gd_c_hk", m.id.clone())), Sense::click());
                 let is_capturing = active_capture.as_ref().map(|(gid, mid)| gid == game_id && mid == &m.id).unwrap_or(false);
                 lp.rect_filled(hotkey_rect, 7.0, if is_capturing { rgba(30, 66, 72, 235) } else if hk_resp.hovered() { rgba(70, 74, 84, 215) } else { rgba(42, 46, 55, 205) });
@@ -966,6 +976,45 @@ fn render_compact(
 }
 
 
+fn render_without_mods(app: &mut CroxApp, ui: &mut Ui, game: &crox_core::model::Game, game_id: &str, lang: crox_core::model::Language, accent: Color32) {
+    use egui::{CornerRadius, RichText};
+    use crate::ui::col;
+    let tr = crox_core::i18n::tr;
+    egui::Frame::new().inner_margin(egui::Margin { left: 30, right: 30, top: 22, bottom: 22 }).show(ui, |ui| {
+        let w = ui.available_width().min(640.0);
+        let mut launch = false;
+        let mut back = false;
+        ui.allocate_ui_with_layout(vec2(w, 0.0), egui::Layout::top_down(egui::Align::Center), |ui| {
+            ui.set_width(w);
+            ui.add_space(18.0);
+            let cw = w.min(440.0);
+            let ch = cw * 215.0 / 460.0;
+            let (r, _) = ui.allocate_exact_size(vec2(cw, ch), Sense::hover());
+            if let Some(tid) = game.steam_app_id.and_then(|a| app.art.cover(a)) {
+                egui::Image::new(egui::load::SizedTexture::new(tid, r.size())).fit_to_exact_size(r.size()).corner_radius(CornerRadius::same(16)).paint_at(ui, r);
+            } else {
+                ui.painter().rect_filled(r, 16.0, col(game.accent_rgb));
+                ui.painter().text(r.center(), Align2::CENTER_CENTER, &game.title, fid(24.0, FONT_BOLD), Color32::WHITE);
+            }
+            ui.add_space(22.0);
+            egui::Frame::new().fill(Color32::from_rgba_unmultiplied(22, 26, 34, 220)).stroke(Stroke::new(1.0_f32, Color32::from_white_alpha(24))).corner_radius(CornerRadius::same(10)).inner_margin(egui::Margin::symmetric(14, 6)).show(ui, |ui| {
+                ui.label(RichText::new(tr(lang, "INICIAR SIN MODS", "LAUNCH WITHOUT MODS")).font(fid(11.0, FONT_BOLD)).color(Color32::from_rgb(210, 218, 232)));
+            });
+            ui.add_space(10.0);
+            ui.label(RichText::new(&game.title).font(fid(30.0, FONT_BOLD)).color(Color32::WHITE));
+            ui.add_space(12.0);
+            ui.add(egui::Label::new(RichText::new(tr(lang, "Este juego no admite mods ni scripts por su composición (multijugador competitivo o servicio online). Crox puede iniciarlo tal como lo instala Steam, sin modificar ni inyectar nada.", "This game does not support mods or scripts because of its design (competitive multiplayer or online service). Crox can launch it exactly as installed by Steam, without modifying or injecting anything.")).font(fid(14.0, FONT_SEMI)).color(Color32::from_rgb(206, 213, 226))).wrap());
+            ui.add_space(22.0);
+            let btn = egui::Button::new(RichText::new(tr(lang, "Iniciar sin mods", "Launch without mods")).font(fid(14.0, FONT_BOLD)).color(Color32::from_rgb(16, 20, 14))).fill(accent).corner_radius(CornerRadius::same(12)).min_size(vec2(240.0, 44.0));
+            if ui.add(btn).clicked() { launch = true; }
+            ui.add_space(10.0);
+            if ui.add(egui::Button::new(RichText::new(tr(lang, "Volver a Biblioteca", "Back to Library")).font(fid(12.5, FONT_SEMI)).color(Color32::from_rgb(198, 206, 220))).fill(Color32::from_white_alpha(10)).stroke(Stroke::new(1.0_f32, Color32::from_white_alpha(24))).corner_radius(CornerRadius::same(10)).min_size(vec2(180.0, 34.0))).clicked() { back = true; }
+        });
+        if launch { app.launch_without_mods(game_id); }
+        if back { app.navigate(crate::app::Route::Library); }
+    });
+}
+
 pub fn render(app: &mut CroxApp, ui: &mut Ui, game_id: &str) {
     let lang = app.lang();
     let Some(game) = app.state.find_game(game_id).cloned() else {
@@ -994,6 +1043,10 @@ pub fn render(app: &mut CroxApp, ui: &mut Ui, game_id: &str) {
         .map(|p| (p.label.clone(), p.x, p.y))
         .collect();
     let accent = Color32::from_rgb(game.accent_rgb[0], game.accent_rgb[1], game.accent_rgb[2]);
+    if total_mods == 0 {
+        render_without_mods(app, ui, &game, game_id, lang, accent);
+        return;
+    }
 
     const LEFT_MARGIN: f32 = 20.0;
     const RIGHT_MARGIN: f32 = 14.0;
@@ -1369,7 +1422,7 @@ pub fn render(app: &mut CroxApp, ui: &mut Ui, game_id: &str) {
                         }
                         // name
                         let name = if lang == crox_core::model::Language::Es { &m.name_es } else { &m.name_en };
-                        let name_max = row_rect.width() - 38.0 - 206.0;
+                        let name_max = (row_rect.width() - 38.0 - 304.0).max(80.0);
                         let name_galley = truncated_galley(&lp, name, fid(13.2, FONT_BOLD), WHITE, name_max.max(80.0));
                         let nw = name_galley.size().x;
                         lp.galley(pos2(row_rect.left() + 38.0, cy - name_galley.size().y * 0.5 - 0.5), name_galley, WHITE);
@@ -1377,7 +1430,7 @@ pub fn render(app: &mut CroxApp, ui: &mut Ui, game_id: &str) {
                             draw_info(&lp, pos2(row_rect.left() + 38.0 + nw + 11.0, cy), YELLOW);
                         }
                         // controls
-                        let seg_x = right - 196.0;
+                        let seg_x = right - 262.0;
                         match &m.kind {
                             ModKind::Toggle { enabled } => {
                                 let tr = Rect::from_min_size(pos2(seg_x, cy - 12.0), vec2(64.0, 24.0));
@@ -1433,7 +1486,7 @@ pub fn render(app: &mut CroxApp, ui: &mut Ui, game_id: &str) {
                             }
                         }
                         // hotkey pill
-                        let hotkey_rect = Rect::from_min_size(pos2(right - 86.0, cy - 13.0), vec2(84.0, 26.0));
+                        let hotkey_rect = Rect::from_min_size(pos2(right - 152.0, cy - 13.0), vec2(84.0, 26.0));
                         let hk_resp = le.interact(hotkey_rect, le.id().with(("gd_hk", m.id.clone())), Sense::click());
                         let is_capturing = active_capture
                             .as_ref()

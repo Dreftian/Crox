@@ -162,7 +162,7 @@ pub fn render(app: &mut CroxApp, ctx: &egui::Context) {
                 let header_title = painter.layout_no_wrap("MIS JUEGOS".to_owned(), fid(11.1, FONT_BOLD), TXT);
                 let title_w = header_title.size().x;
                 painter.text(egui::pos2(origin.x + 52.0, header_cy + 0.2), Align2::LEFT_CENTER, "MIS JUEGOS", fid(11.1, FONT_BOLD), TXT);
-                painter.text(egui::pos2(origin.x + 52.0 + title_w + 7.0, header_cy + 0.2), Align2::LEFT_CENTER, format!("{}", app.state.games.len()), fid(10.8, FONT_SEMI), TXT);
+                painter.text(egui::pos2(origin.x + 52.0 + title_w + 7.0, header_cy + 0.2), Align2::LEFT_CENTER, format!("{}", app.state.games.iter().filter(|g| !g.mods.is_empty()).count()), fid(10.8, FONT_SEMI), TXT);
                 let sort_rect = Rect::from_center_size(egui::pos2(origin.x + w - 39.0, header_cy - 0.5), egui::vec2(30.0, 24.0));
                 let sort_resp = ui.interact(sort_rect, ui.id().with("sidebar_sort"), Sense::click());
                 if sort_resp.hovered() { painter.circle_filled(sort_rect.center(), 11.0, Color32::from_white_alpha(14)); }
@@ -184,7 +184,7 @@ pub fn render(app: &mut CroxApp, ctx: &egui::Context) {
                     egui::ScrollArea::vertical().id_salt("crox_sidebar_games_scroll").auto_shrink([false, false]).scroll_bar_visibility(vis).show(ui, |ui| {
                         ui.spacing_mut().item_spacing = egui::vec2(0.0, 0.0);
                         let child_painter = ui.painter().clone();
-                        for game in app.state.games.iter() {
+                        for game in app.state.games.iter().filter(|g| !g.mods.is_empty()) {
                             let (row, resp) = ui.allocate_exact_size(egui::vec2(w, row_h), Sense::click());
                             let selected = matches!(&app.route, Route::Game(cur) if cur == &game.id);
                             let cy = row.center().y;

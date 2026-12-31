@@ -240,7 +240,8 @@ fn draw_reviews(p: &Painter, rect: Rect, w: f32) {
         let cr = Rect::from_min_size(Pos2::new(band.left() + 26.0 + col as f32 * (cw + 16.0), band.top() + 176.0 + row as f32 * 132.0), Vec2::new(cw, 120.0));
         if i == 2 { continue; }
         p.rect_filled(cr, 16.0, Color32::from_rgba_unmultiplied(11, 24, 19, 138));
-        p.text(Pos2::new(cr.left() + 20.0, cr.top() + 16.0), Align2::LEFT_TOP, *text, fid(11.6, FONT_SEMI), Color32::WHITE);
+        let body = p.layout((*text).to_owned(), fid(11.2, FONT_SEMI), Color32::WHITE, (cw - 40.0).max(80.0));
+        p.galley(Pos2::new(cr.left() + 20.0, cr.top() + 14.0), body, Color32::WHITE);
         p.circle_filled(Pos2::new(cr.left() + 30.0, cr.bottom() - 20.0), 10.0, *color);
         p.text(Pos2::new(cr.left() + 30.0, cr.bottom() - 20.0), Align2::CENTER_CENTER, &name[..1], fid(10.0, FONT_BOLD), Color32::from_rgb(20, 20, 20));
         p.text(Pos2::new(cr.left() + 48.0, cr.bottom() - 30.0), Align2::LEFT_TOP, *name, fid(11.5, FONT_BOLD), Color32::WHITE);
@@ -249,7 +250,8 @@ fn draw_reviews(p: &Painter, rect: Rect, w: f32) {
     // Third review + Trustpilot tile.
     let c3 = Rect::from_min_size(Pos2::new(band.left() + 26.0, band.top() + 308.0), Vec2::new(cw, 120.0));
     p.rect_filled(c3, 16.0, Color32::from_rgba_unmultiplied(11, 24, 19, 138));
-    p.text(Pos2::new(c3.left() + 20.0, c3.top() + 16.0), Align2::LEFT_TOP, reviews[2].0, fid(11.6, FONT_SEMI), Color32::WHITE);
+    let body3 = p.layout(reviews[2].0.to_owned(), fid(11.2, FONT_SEMI), Color32::WHITE, (cw - 40.0).max(80.0));
+    p.galley(Pos2::new(c3.left() + 20.0, c3.top() + 14.0), body3, Color32::WHITE);
     p.circle_filled(Pos2::new(c3.left() + 30.0, c3.bottom() - 20.0), 10.0, reviews[2].3);
     p.text(Pos2::new(c3.left() + 30.0, c3.bottom() - 20.0), Align2::CENTER_CENTER, "S", fid(10.0, FONT_BOLD), Color32::from_rgb(20, 20, 20));
     p.text(Pos2::new(c3.left() + 48.0, c3.bottom() - 30.0), Align2::LEFT_TOP, reviews[2].1, fid(11.5, FONT_BOLD), Color32::WHITE);

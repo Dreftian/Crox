@@ -122,12 +122,23 @@ pub fn build_re2_stub(kind: HookKind, module_base: usize, stub_va: usize, ret_va
             let jneg_orig = reserve_jcc(&mut c, 0x85);
             c.extend_from_slice(&[0x25, 0x00, 0x00, 0x80, 0x7F, 0x3D, 0x00, 0x00, 0x80, 0x7F]); // and eax,0x7F800000; cmp eax,0x7F800000
             let jnonfinite_orig = reserve_jcc(&mut c, 0x84);
-            c.extend_from_slice(&[0xC7, 0x44, 0x24, 0x2C, 0x00, 0x50, 0xC3, 0x47]); // mov dword [esp+2C],100000.0f
-            c.extend_from_slice(&[0xF3, 0x0F, 0x10, 0x44, 0x24, 0x2C]); // movss xmm0,[esp+2C]
+            // Load the boosted damage constant from a literal embedded in the stub itself.
+            // The earlier draft reused [esp+0x2C], which is a game-owned local variable (the original
+            // damage float); clobbering it could corrupt caller state. Absolute movss leaves the
+            // stack untouched.
+            c.extend_from_slice(&[0xF3, 0x0F, 0x10, 0x05]); // movss xmm0, [abs32]
+            let const_operand = c.len();
+            c.extend_from_slice(&[0u8; 4]);
             let orig = c.len();
             for j in [jz_orig, je_p1, je_p2, jz2_orig, jneg_orig, jnonfinite_orig] { patch_internal(&mut c, j, orig); }
             c.extend_from_slice(&[0xF3, 0x0F, 0x2C, 0xC0, 0x01, 0x43, 0x04]); // original: cvttss2si; add [ebx+4],eax
             emit_jmp_va(&mut c, stub_va, ret_va)?;
+            let const_off = c.len();
+            let stub32 = u32::try_from(stub_va).map_err(|_| "stub x86 fuera de rango de 32 bits")?;
+            let const_va = stub32.checked_add(const_off as u32).ok_or("direccion de constante desbordada")?;
+            c[const_operand..const_operand + 4].copy_from_slice(&const_va.to_le_bytes());
+            c.extend_from_slice(&100_000.0_f32.to_le_bytes());
+            if c.len() > 256 { return Err("stub FastKill excede los 256 bytes reservados".into()); }
         }
     }
     Ok(c)
@@ -260,8 +271,15 @@ mod tests {
         assert_eq!(&fk[..4], &[0x8B, 0x44, 0x24, 0x60]);
         assert!(fk.windows(6).any(|w| w == [0x3B, 0x05, 0xAC, 0x7E, 0x56, 0x01]));
         assert!(fk.windows(6).any(|w| w == [0x3B, 0x05, 0xB0, 0x7E, 0x56, 0x01]));
-        assert!(fk.windows(8).any(|w| w == [0xC7, 0x44, 0x24, 0x2C, 0x00, 0x50, 0xC3, 0x47]));
-        assert!(fk.windows(7).any(|w| w == [0xF3, 0x0F, 0x10, 0x44, 0x24, 0x2C, 0xF3]));
+        // The stub must not reuse the game stack local [esp+2C] for its 100000.0f constant.
+        assert!(!fk.windows(8).any(|w| w == [0xC7, 0x44, 0x24, 0x2C, 0x00, 0x50, 0xC3, 0x47]));
+        assert!(!fk.windows(7).any(|w| w == [0xF3, 0x0F, 0x10, 0x44, 0x24, 0x2C, 0xF3]));
+        // It loads xmm0 from an absolute literal embedded at the end of the stub.
+        let load = fk.windows(4).position(|w| w == [0xF3, 0x0F, 0x10, 0x05]).expect("movss xmm0,[abs32]");
+        let const_off = fk.len() - 4;
+        let literal_va = u32::from_le_bytes(fk[load + 4..load + 8].try_into().unwrap()) as usize;
+        assert_eq!(literal_va, stub_va + const_off);
+        assert_eq!(f32::from_le_bytes(fk[const_off..].try_into().unwrap()), 100_000.0);
         assert!(fk.windows(7).any(|w| w == [0xF3, 0x0F, 0x2C, 0xC0, 0x01, 0x43, 0x04]));
     }
 }

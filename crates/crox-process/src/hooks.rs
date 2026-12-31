@@ -174,7 +174,7 @@ mod win {
         let hook_va = mem.module_base.checked_add(recipe.rva as usize).ok_or("VA de hook desbordada")?;
         if recipe.rva as usize + recipe.overwrite_len > mem.module_size as usize { return Err("el hook cae fuera de la imagen del modulo".into()); }
         let raw = mem.read_bytes(hook_va, recipe.overwrite_len + recipe.trailer.len())?;
-        let original = raw[..recipe.overwrite_len].to_vec();
+        let mut original = raw[..recipe.overwrite_len].to_vec();
         if original.as_slice() != recipe.expected {
             if !looks_like_crox_patch(recipe, &raw) {
                 return Err(format!("{}: los bytes del juego no coinciden con la build esperada; NO se instala el hook.", recipe.label));
@@ -194,6 +194,8 @@ mod win {
             let _ = mem.protect(hook_va, recipe.overwrite_len, old_prot);
             drop(threads);
             if !recovered { return Err(format!("{}: no se pudo recuperar el parche anterior de Crox: {}", recipe.label, recover_err.unwrap_or_default())); }
+            // El rollback debe restaurar los bytes reales del juego, no el salto E9 huerfano.
+            original = recipe.expected.to_vec();
         }
         let ret_va = hook_va + recipe.overwrite_len;
         let stub_addr = mem.alloc_exec(256)?;

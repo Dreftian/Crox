@@ -1,3 +1,5 @@
+> **Nota 1.11.1:** recuperación de parche Crox huérfano validada en vivo (PID 548). Si el sitio contiene E9+NOPs+trailer de Crox, `hooks::install` restaura los bytes esperados, reemplaza el salto por un stub nuevo y guarda `original = recipe.expected` (no el E9 viejo), de modo que desactivar vuelve a los bytes reales del juego. El stub antiguo de 256 B queda asignado pero sin referencias hasta que termine el juego. Prueba: `cargo test -p crox-process --test live_stale_patch --target x86_64-pc-windows-gnu --offline -- --ignored --nocapture` con `CROX_TEST_PID`.
+
 > **Nota 1.10.1:** Sin Recargar usa el RVA **0x313585**, retorno normal de la función B de gasto de munición (llamada desde 0x714FC0-0x714FD7). En 1.10.0 se cambió por error a 0x3134BD, que pertenece a otra función (A, 0x313430) y no arreglaba el disparo; 1.10.1 lo revierte. Puntos de Habilidad Ilimitados ya no usa hook: congela `[0x117D120, 0xC1D8]` (u32) en 9.999.999. Quedan 3 hooks x86 (Sin Recargar en 0x313585, Objetos ilimitados en 0x5951AA, Matar Rápido en 0x42AFD3) y 4 operaciones de datos; ver README y la tarjeta amarilla «i» de cada mod.
 
 # Motor de memoria real — Crox 1.5.0

@@ -36,13 +36,17 @@ pub fn render(app: &mut CroxApp, ctx: &egui::Context) {
         None
     };
     let in_game = context_game.is_some();
+    // Wand solo muestra la pestaña contextual "Mapa" en sus ocho juegos con mapas.
+    const MAP_GAME_IDS: &[u32] = &[3764200, 2050650, 2909400, 2651280, 1196590, 2515020, 1817190, 1030840];
+    let has_map = context_game.as_ref().and_then(|g| g.steam_app_id).map(|id| MAP_GAME_IDS.contains(&id)).unwrap_or(false);
     let mut actions: Vec<SidebarAction> = Vec::new();
 
     let profile = app.layout(ctx);
     let compact = profile.compact;
+    let side_w = if in_game && !compact { profile.sidebar_w + 8.0 } else { profile.sidebar_w };
     egui::SidePanel::left("crox_sidebar")
         .resizable(false)
-        .exact_width(profile.sidebar_w)
+        .exact_width(side_w)
         .frame(egui::Frame::new().fill(Color32::TRANSPARENT).inner_margin(Margin::same(0)))
         .show(ctx, |ui| {
             let rect = ui.max_rect();
@@ -59,13 +63,8 @@ pub fn render(app: &mut CroxApp, ctx: &egui::Context) {
                 let y0 = origin.y + h * i as f32 / strips as f32;
                 let y1 = origin.y + h * (i + 1) as f32 / strips as f32;
                 let color = if in_game {
-                    let a = if t < 0.34 {
-                        44.0 + (t / 0.34) * 188.0
-                    } else {
-                        232.0 + ((t - 0.34) / 0.66) * 18.0
-                    } as u8;
-                    let rgb = lerp_rgb([18, 21, 27], [33, 36, 41], (t * 1.35).min(1.0));
-                    Color32::from_rgba_unmultiplied(rgb[0], rgb[1], rgb[2], a)
+                    let rgb = lerp_rgb([24, 27, 33], [29, 32, 37], (t * 1.5).min(1.0));
+                    Color32::from_rgb(rgb[0], rgb[1], rgb[2])
                 } else {
                     let c = lerp_rgb([33, 36, 41], [38, 40, 46], t);
                     col(c)
@@ -79,20 +78,21 @@ pub fn render(app: &mut CroxApp, ctx: &egui::Context) {
             painter.rect_filled(
                 Rect::from_min_max(egui::pos2(origin.x + w - 1.0, origin.y), egui::pos2(origin.x + w, origin.y + h)),
                 0.0,
-                if in_game { Color32::from_white_alpha(30) } else { col([111, 113, 116]) },
+                if in_game { Color32::from_white_alpha(10) } else { col([111, 113, 116]) },
             );
 
             if let Some(game) = &context_game {
-                draw_context_block(app, ui, &painter, origin, w, game, compact, &mut actions);
+                draw_context_block(app, ui, &painter, origin, w, game, compact, has_map, &mut actions);
             }
 
             // Primary navigation: full-size on regular pages, compact underneath the context tabs.
+            let map_shift = if has_map { 29.0 } else { 0.0 };
             let (nav_top, nav_pitch, nav_row_h, nav_font) = if compact && in_game {
-                (origin.y + 252.0, 36.0, 34.0, 13.0)
+                (origin.y + 252.0 + map_shift, 36.0, 34.0, 13.0)
             } else if compact {
                 (origin.y + 13.0, 38.0, 36.0, 13.0)
             } else if in_game {
-                (origin.y + 219.0, 29.0, 28.2, 14.3)
+                (origin.y + 195.0 + map_shift, 35.5, 34.0, 15.0)
             } else {
                 (origin.y + 9.0, 36.0, 34.4, 15.4)
             };
@@ -126,18 +126,14 @@ pub fn render(app: &mut CroxApp, ctx: &egui::Context) {
                 } else {
                     let a = (ht * 14.0).max(at * 24.0);
                     if a > 0.5 {
-                        let inset = 16.0 - 8.0 * at;
+                        let inset = 8.0 - 4.0 * at;
                         painter.rect_filled(
                             Rect::from_min_size(egui::pos2(origin.x + inset, top + 2.0), egui::vec2(w - inset * 2.0, nav_row_h - 3.6)),
                             7.0,
                             Color32::from_white_alpha(a as u8),
                         );
                     }
-                    if at > 0.01 {
-                        let bar_h = (nav_row_h - 14.0) * at;
-                        painter.rect_filled(Rect::from_min_size(egui::pos2(origin.x + 9.0, cy - bar_h * 0.5), egui::vec2(3.0, bar_h)), 1.5, Color32::from_rgba_unmultiplied(102, 255, 170, (235.0 * at) as u8));
-                    }
-                    let icon_rect = if *icon == NavIcon::Sparkles {
+                                        let icon_rect = if *icon == NavIcon::Sparkles {
                         Rect::from_center_size(egui::pos2(origin.x + 33.0 + 2.0 * ht, cy), egui::vec2(18.0 + 1.6 * ht, 18.0 + 1.6 * ht))
                     } else {
                         Rect::from_center_size(egui::pos2(origin.x + 33.0 + 2.0 * ht, cy), egui::vec2(16.0 + 1.4 * ht, 16.0 + 1.4 * ht))
@@ -158,7 +154,7 @@ pub fn render(app: &mut CroxApp, ctx: &egui::Context) {
             }
 
             // "MIS JUEGOS  N" header with book glyph and sort / rescan button.
-            let header_cy = origin.y + if compact { if in_game { 449.0 } else { 231.0 } } else if in_game { 394.0 } else { 217.0 };
+            let header_cy = origin.y + if compact { if in_game { 449.0 + map_shift } else { 231.0 } } else if in_game { 398.0 + map_shift } else { 217.0 };
             if compact {
                 let sort_rect = Rect::from_center_size(egui::pos2(origin.x + w * 0.5, header_cy), egui::vec2(40.0, 28.0));
                 let sort_resp = ui.interact(sort_rect, ui.id().with("sidebar_sort"), Sense::click());
@@ -185,13 +181,13 @@ pub fn render(app: &mut CroxApp, ctx: &egui::Context) {
 
             // Live installed library (Steam + Epic + custom .exe entries), scrollable when tall or populated.
             let row_h = if in_game { 30.75_f32 } else { 32.0_f32 };
-            let list_top = origin.y + if compact { if in_game { 465.0 } else { 249.0 } } else if in_game { 409.0 } else { 237.0 };
+            let list_top = origin.y + if compact { if in_game { 465.0 + map_shift } else { 249.0 } } else if in_game { 414.0 + map_shift } else { 237.0 };
             let list_h = (origin.y + h - list_top - 2.0).max(0.0);
             if list_h >= row_h * 0.8 {
                 let list_rect = Rect::from_min_size(egui::pos2(origin.x, list_top), egui::vec2(w, list_h));
                 ui.scope_builder(egui::UiBuilder::new().max_rect(list_rect), |ui| {
                     ui.set_clip_rect(list_rect.intersect(ui.clip_rect()));
-                    let vis = if compact { egui::scroll_area::ScrollBarVisibility::AlwaysHidden } else { egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded };
+                    let vis = egui::scroll_area::ScrollBarVisibility::AlwaysHidden;
                     egui::ScrollArea::vertical().id_salt("crox_sidebar_games_scroll").auto_shrink([false, false]).scroll_bar_visibility(vis).show(ui, |ui| {
                         ui.spacing_mut().item_spacing = egui::vec2(0.0, 0.0);
                         let child_painter = ui.painter().clone();
@@ -211,11 +207,7 @@ pub fn render(app: &mut CroxApp, ctx: &egui::Context) {
                                     let base_inset = if in_game { 10.0 } else { 6.0 };
                                     let inset = base_inset + 3.0 * (1.0 - st.max(ht));
                                     child_painter.rect_filled(Rect::from_min_size(egui::pos2(row.left() + inset, row.top() + 2.0), egui::vec2(w - inset - 8.0, row_h - 4.0)), 7.0, Color32::from_white_alpha(alpha_row as u8));
-                                    if st > 0.01 {
-                                        let bar_h = (row_h - 14.0) * st;
-                                        child_painter.rect_filled(Rect::from_min_size(egui::pos2(row.left() + 2.0, cy - bar_h * 0.5), egui::vec2(3.0, bar_h)), 1.5, Color32::from_rgba_unmultiplied(102, 255, 170, (235.0 * st) as u8));
-                                    }
-                                }
+                                                                    }
                             }
                             let icon_rect = if compact { Rect::from_center_size(row.center(), egui::vec2(24.0, 24.0)) } else { Rect::from_center_size(egui::pos2(origin.x + 33.0 + 2.0 * ht, cy), egui::vec2(20.0 + 1.4 * ht, 20.0 + 1.4 * ht)) };
                             let tex = game.steam_app_id.and_then(|id| app.art.icon(id).or_else(|| app.art.row(id)));
@@ -276,6 +268,7 @@ fn draw_context_block(
     w: f32,
     game: &crox_core::model::Game,
     compact: bool,
+    has_map: bool,
     actions: &mut Vec<SidebarAction>,
 ) {
     if compact {
@@ -323,37 +316,37 @@ fn draw_context_block(
         }
         return;
     }
-    let row_cy = origin.y + 44.0;
-    let icon_rect = Rect::from_min_size(egui::pos2(origin.x + 20.0, row_cy - 18.0), egui::vec2(36.0, 36.0));
+    let row_cy = origin.y + 47.0;
+    // Tarjeta translúcida del juego activo (como la barra contextual de Wand).
+    let card_h = if has_map { 199.0 } else { 170.0 };
+    let card_rect = Rect::from_min_size(egui::pos2(origin.x + 2.0, origin.y + 4.0), egui::vec2(w - 10.0, card_h));
+    painter.rect_filled(card_rect, 10.0, Color32::from_rgb(61, 64, 70));
+    let icon_rect = Rect::from_min_size(egui::pos2(origin.x + 23.0, row_cy - 12.0), egui::vec2(24.0, 24.0));
     let tex = game.steam_app_id.and_then(|id| app.art.icon(id).or_else(|| app.art.row(id)));
     if let Some(tid) = tex {
         egui::Image::new(egui::load::SizedTexture::new(tid, icon_rect.size()))
             .fit_to_exact_size(icon_rect.size())
-            .corner_radius(CornerRadius::same(6))
+            .corner_radius(CornerRadius::same(5))
             .paint_at(ui, icon_rect);
     } else {
-        painter.rect_filled(icon_rect, 6.0, col(game.accent_rgb));
+        painter.rect_filled(icon_rect, 5.0, col(game.accent_rgb));
         let initial = game.title.chars().next().unwrap_or('C').to_string();
-        painter.text(icon_rect.center(), Align2::CENTER_CENTER, initial, fid(17.0, FONT_BOLD), Color32::WHITE);
+        painter.text(icon_rect.center(), Align2::CENTER_CENTER, initial, fid(13.0, FONT_BOLD), Color32::WHITE);
     }
-    let title_galley = truncated_galley(painter, &game.title, fid(15.0, FONT_BOLD), TXT, 98.0);
-    painter.galley(egui::pos2(origin.x + 66.0, row_cy - title_galley.size().y * 0.5 - 0.5), title_galley, TXT);
+    let title_galley = truncated_galley(painter, &game.title, fid(14.6, FONT_BOLD), TXT, 94.0);
+    painter.galley(egui::pos2(origin.x + 54.0, row_cy - title_galley.size().y * 0.5 - 0.5), title_galley, TXT);
 
-    // Circular "..." button
-    let dots_c = egui::pos2(origin.x + w - 70.0, row_cy);
+    // Botón circular "...".
+    let dots_c = egui::pos2(origin.x + w - 88.0, row_cy);
     let dots_rect = Rect::from_center_size(dots_c, egui::vec2(28.0, 28.0));
     let dots_resp = ui.interact(dots_rect, ui.id().with("sidebar_ctx_dots"), Sense::click());
-    painter.circle_filled(dots_c, 12.5, Color32::from_white_alpha(if dots_resp.hovered() { 52 } else { 36 }));
-    for dx in [-4.0_f32, 0.0, 4.0] {
-        painter.circle_filled(dots_c + egui::vec2(dx, 0.0), 1.5, TXT);
-    }
-    if dots_resp.on_hover_cursor(CursorIcon::PointingHand).clicked() {
-        actions.push(SidebarAction::SetTab(GameTab::Tools));
-    }
+    painter.circle_filled(dots_c, 14.0, Color32::from_white_alpha(if dots_resp.hovered() { 72 } else { 50 }));
+    for dx in [-4.0_f32, 0.0, 4.0] { painter.circle_filled(dots_c + egui::vec2(dx, 0.0), 1.4, TXT); }
+    if dots_resp.on_hover_cursor(CursorIcon::PointingHand).clicked() { actions.push(SidebarAction::SetTab(GameTab::Tools)); }
 
-    // White circular Play button
+    // Botón circular blanco de Jugar / Detener.
     let is_session = app.active_session.as_ref().map(|s| s.game_id == game.id).unwrap_or(false);
-    let play_c = egui::pos2(origin.x + w - 32.0, row_cy);
+    let play_c = egui::pos2(origin.x + w - 42.0, row_cy);
     let play_rect = Rect::from_center_size(play_c, egui::vec2(34.0, 34.0));
     let play_resp = ui.interact(play_rect, ui.id().with("sidebar_ctx_play"), Sense::click());
     painter.circle_filled(play_c, 15.5, if play_resp.hovered() { Color32::from_rgb(255, 255, 255) } else { Color32::from_rgb(242, 244, 247) });
@@ -361,62 +354,43 @@ fn draw_context_block(
     if is_session {
         painter.rect_filled(Rect::from_center_size(play_c, egui::vec2(9.0, 9.0)), 1.5, ink);
     } else {
-        painter.add(Shape::convex_polygon(
-            vec![play_c + egui::vec2(-3.6, -5.8), play_c + egui::vec2(-3.6, 5.8), play_c + egui::vec2(5.8, 0.0)],
-            ink,
-            Stroke::NONE,
-        ));
+        painter.add(Shape::convex_polygon(vec![play_c + egui::vec2(-3.6, -5.8), play_c + egui::vec2(-3.6, 5.8), play_c + egui::vec2(5.8, 0.0)], ink, Stroke::NONE));
     }
     if play_resp.on_hover_cursor(CursorIcon::PointingHand).clicked() {
-        if is_session { actions.push(SidebarAction::StopSession); }
-        else { actions.push(SidebarAction::StartSession(game.id.clone())); }
+        if is_session { actions.push(SidebarAction::StopSession); } else { actions.push(SidebarAction::StartSession(game.id.clone())); }
     }
 
-    // Contextual sub-navigation.
-    let tabs: [(GameTab, &str, SubIcon, bool, f32, f32); 4] = [
-        (GameTab::Customize, "Personalizar", SubIcon::Sliders, false, 77.0, 31.0),
-        (GameTab::Map, "Mapa", SubIcon::Map, true, 108.5, 26.5),
-        (GameTab::Clips, "Mejores momentos", SubIcon::Clips, true, 135.0, 26.5),
-        (GameTab::Tools, "Sugerencias", SubIcon::Chat, true, 161.5, 26.5),
-    ];
+    // Subnavegación contextual: Mapa solo aparece en los juegos con mapas compatibles.
+    let mut tabs: Vec<(GameTab, &str, SubIcon, bool, f32, f32)> = vec![(GameTab::Customize, "Personalizar", SubIcon::Sliders, false, 68.0, 31.0)];
+    if has_map { tabs.push((GameTab::Map, "Mapa", SubIcon::Map, true, 99.5, 27.0)); }
+    let base = if has_map { 131.0 } else { 99.5 };
+    tabs.push((GameTab::Clips, "Mejores momentos", SubIcon::Clips, true, base, 27.0));
+    tabs.push((GameTab::Tools, "Sugerencias", SubIcon::Chat, true, base + 32.0, 27.0));
     for (i, (tab, label, icon, is_new, top_off, row_h)) in tabs.iter().enumerate() {
         let top = origin.y + *top_off;
-        let row = Rect::from_min_size(egui::pos2(origin.x + 8.0, top), egui::vec2(w - 16.0, *row_h));
+        let row = Rect::from_min_size(egui::pos2(origin.x + 14.0, top), egui::vec2(w - 26.0, *row_h));
         let resp = ui.interact(row, ui.id().with(("sidebar_subtab", i)), Sense::click());
         let selected = app.game_tab == *tab || (*tab == GameTab::Tools && app.game_tab == GameTab::Sessions);
         if selected {
-            painter.rect_filled(
-                Rect::from_min_size(egui::pos2(origin.x + 14.0, top), egui::vec2(w - 26.0, *row_h)),
-                8.0,
-                Color32::from_white_alpha(46),
-            );
+            painter.rect_filled(row, 8.0, Color32::from_rgb(116, 118, 122));
         } else if resp.hovered() {
-            painter.rect_filled(
-                Rect::from_min_size(egui::pos2(origin.x + 14.0, top), egui::vec2(w - 26.0, *row_h)),
-                8.0,
-                Color32::from_white_alpha(18),
-            );
+            painter.rect_filled(row, 8.0, Color32::from_white_alpha(22));
         }
         let cy = row.center().y;
         let icon_rect = Rect::from_min_size(egui::pos2(origin.x + 25.0, cy - 8.0), egui::vec2(16.0, 16.0));
         paint_sub_icon(painter, *icon, icon_rect, TXT);
         let narrow = w < 256.0;
-        let font = fid(if narrow { if i == 0 { 13.8 } else { 13.3 } } else if i == 0 { 15.2 } else { 14.7 }, FONT_BOLD);
+        let font = fid(if i == 0 { 15.0 } else { 14.2 }, FONT_BOLD);
         painter.text(egui::pos2(origin.x + 52.0, cy + 0.2), Align2::LEFT_CENTER, *label, font.clone(), TXT);
         if *is_new {
             let label_w = painter.layout_no_wrap((*label).to_owned(), font.clone(), TXT).size().x;
             let bw = if narrow { 42.0 } else { 47.0 };
             let bh = if narrow { 14.5 } else { 16.0 };
-            let badge_rect = Rect::from_min_size(
-                egui::pos2(origin.x + 52.0 + label_w + if narrow { 5.0 } else { 8.0 }, cy - bh * 0.5),
-                egui::vec2(bw, bh),
-            );
+            let badge_rect = Rect::from_min_size(egui::pos2(origin.x + 52.0 + label_w + if narrow { 5.0 } else { 8.0 }, cy - bh * 0.5), egui::vec2(bw, bh));
             painter.rect_filled(badge_rect, 4.0, Color32::from_rgb(92, 95, 102));
-            painter.text(badge_rect.center(), Align2::CENTER_CENTER, "NUEVO", fid(if narrow { 8.0 } else { 8.6 }, FONT_EXTRA), Color32::from_rgb(246, 247, 249));
+            painter.text(badge_rect.center(), Align2::CENTER_CENTER, "NUEVO", fid(if narrow { 8.0 } else { 8.1 }, FONT_EXTRA), Color32::from_rgb(246, 247, 249));
         }
-        if resp.on_hover_cursor(CursorIcon::PointingHand).clicked() {
-            actions.push(SidebarAction::SetTab(*tab));
-        }
+        if resp.on_hover_cursor(CursorIcon::PointingHand).clicked() { actions.push(SidebarAction::SetTab(*tab)); }
     }
 }
 

@@ -239,8 +239,15 @@ fn cheat_to_mod(c: &RealCheat) -> ModEntry {
 /// Returns true when the profile changed.
 pub fn merge_real_mods_into_game(game: &mut crate::model::Game, steam_app_id: u32) -> bool {
     let Some(real) = real_mods_for_steam_app(steam_app_id) else { return false };
+    // Wand muestra tres mods fijados por defecto en RE Revelations 2 (y siguen en su categoría).
+    let mut pinned_migrated = false;
+    if steam_app_id == 287290 && game.mods.iter().all(|m| !m.pinned) {
+        for m in game.mods.iter_mut() {
+            if matches!(m.id.as_str(), "jjd84fso" | "9qtu0axl" | "7ce0se0e") { m.pinned = true; pinned_migrated = true; }
+        }
+    }
     let already = real.iter().all(|r| game.mods.iter().any(|m| m.id == r.id));
-    if already { return false; }
+    if already { return pinned_migrated; }
     let mut new_mods = real;
     for nm in new_mods.iter_mut() {
         let old = game.mods.iter().find(|o| {

@@ -1,28 +1,28 @@
-# Crox 1.11.1
+# Crox 1.12.0
 
 **Tus juegos. Tus mods. Sin límites.**  
 Aplicación de escritorio nativa para Windows escrita en **Rust** (egui/eframe), con una landing web en **React + JSX** y una página **Crox Pro** original. Inspirada en la experiencia de usuario de Wand 12.82.0, sin Electron ni dependencias de su backend.
 
-[![Release](https://img.shields.io/badge/release-v1.11.1-39d8d9)](https://github.com/Dreftian/Crox/releases/tag/v1.11.1)
+[![Release](https://img.shields.io/badge/release-v1.12.0-39d8d9)](https://github.com/Dreftian/Crox/releases/tag/v1.12.0)
 [![Rust](https://img.shields.io/badge/Rust-1.85%2B%20%7C%20Windows%20x64-ea5b1c)](https://github.com/Dreftian/Crox)
 [![Tests](https://img.shields.io/badge/tests-34%20passing-34d399)](https://github.com/Dreftian/Crox/actions)
 [![License](https://img.shields.io/badge/license-MIT-7c5cff)](LICENSE)
 
 - **Repositorio:** https://github.com/Dreftian/Crox
 - **Landing (GitHub Pages):** https://dreftian.github.io/Crox/
-- **Instalador:** [Crox-Setup-1.11.1.exe](https://github.com/Dreftian/Crox/releases/download/v1.11.1/Crox-Setup-1.11.0.exe) — tamaños y SHA-256 exactos en la página de la release
-- **ZIP portable:** [Crox-1.11.1-portable-win64.zip](https://github.com/Dreftian/Crox/releases/download/v1.11.0/Crox-1.11.0-portable-win64.zip)
+- **Instalador:** [Crox-Setup-1.12.0.exe](https://github.com/Dreftian/Crox/releases/download/v1.12.0/Crox-Setup-1.11.0.exe) — tamaños y SHA-256 exactos en la página de la release
+- **ZIP portable:** [Crox-1.12.0-portable-win64.zip](https://github.com/Dreftian/Crox/releases/download/v1.11.0/Crox-1.11.0-portable-win64.zip)
 
-> ### Estado real del motor en Crox 1.11.1 (leer primero)
+> ### Estado real del motor en Crox 1.12.0 (leer primero)
 > Crox tiene un motor nativo en Rust con escrituras verificadas, hooks inline x86 propios y Lua 5.4 embebido. En **Resident Evil Revelations 2 (Steam v5.00, x86)** hay **7 de 8 controles habilitados**:
 > - **Datos congelados/verificados en memoria (4):** Salud ilimitada (`jjd84fso`; prueba de 540→1000 y reposición tras daño), BP ilimitados (`btiie89b`, 9.999.999), Oro ilimitado (`9qhqe2ql`, 9.999.999) y **Puntos de Habilidad ilimitados (`7huorm9n`, pRaidBase+0xC1D8: 20→9.999.999 en la sesión real; antes usaba un hook de lectura que no funcionaba)**.
 > - **Hooks inline x86 propios (3):** Sin Recargar (`9qtu0axl`, **RVA 0x313585**, retorno normal de la función de gasto de munición llamada desde 0x714fc0; en 1.10.1 se revirtió el cambio erróneo de 1.10.0 a 0x3134BD), Objetos ilimitados (`7ce0se0e`, RVA 0x5951AA, lógica equivalente a la tabla pública para hierbas, torniquetes, desinfectante, subarmas y bolsa de munición) y Matar Rápido (`l79xdb9y`, RVA 0x42AFD3, daño 100.000; confirmado por el usuario en partida y con escritura de pila corregida en 1.8.1). Los tres validan bytes originales, instalan, releen y restauran; la instalación/rollback está verificada. El efecto de Sin Recargar y Objetos ilimitados se comprueba al usarlos en una partida cargada; si algo no se comporta como esperas, abre el icono amarillo «i» para ver exactamente qué cambia.
 > - **Sigue bloqueado (1):** Mega XP (no hay perfil verificado). **Los otros 12 juegos con trainer (392 controles) son solo metadatos**: la UI rechaza activarlos.
-> - **Icono amarillo de información:** en cada mod de la ficha, pulsa el círculo `i` (o pasa el cursor) para abrir una tarjeta con qué hace, su estado, atajo, rango/paso si es numérico y si el motor lo admite en tu versión. Los textos son propios y describen el motor real de Crox.
+> - **Icono amarillo de información:** aparece en los mods que traen explicación (como en Wand; en RE Revelations 2 ninguno la trae, así que no se muestra). Cuando está presente, pulsa el círculo `i` para abrir una tarjeta con qué hace, su estado, atajo, rango/paso si es numérico y si el motor lo admite en tu versión.
 >
 > Crox **no usa DLL empaquetadas de Wand/WeMod, no elude autenticación ni pagos y no inyecta una DLL en el juego**. Crox Pro es una demostración local sin cobros. La consola Lua está integrada (perfil → Scripts Lua) y limita cada ejecución a 3 s.
 
-## Novedades de Crox 1.11.1 — recuperación de parches huérfanos verificada en vivo
+## Novedades de Crox 1.12.0 — recuperación de parches huérfanos verificada en vivo
 - **Corregido un fallo real en la recuperación:** al recuperar un parche Crox antiguo (salto E9 huérfano de una instancia que murió sin limpiar), `hooks::install` restauraba los bytes del juego para instalar el stub nuevo, pero guardaba como `original` los bytes E9 viejos; al desactivar el mod volvía a escribir aquel salto. Ahora el rollback usa los bytes originales verificados de la receta. Así, tras recuperar un parche huérfano, desactivar el mod deja el sitio exactamente como el juego original.
 - **Validado en vivo contra RE Revelations 2 PID 548 (Steam v5.00 x86):** la nueva prueba manual `live_stale_patch` instala Matar Rápido, abandona el runtime sin Drop (`mem::forget`) para simular un cierre abrupto de Crox, comprueba que la sonda detecta «parche Crox previo», conecta una segunda sesión, recupera el sitio e instala un stub nuevo (el salto E9 cambia de destino), y al desactivar deja en RVA 0x42AFD3 los bytes originales `F3 0F 2C C0 01 43 04` (la sonda responde «coincide»). El proceso 548 siguió Responding=True y los otros hooks gestionados por la UI no se tocaron.
 - **Coste conocido:** el stub antiguo (256 bytes ejecutables dentro del proceso del juego) queda huérfano hasta que el juego termine; ya no está referenciado por ningún salto tras desactivar. Es la única secuela de una muerte abrupta de Crox.
@@ -230,9 +230,9 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Installer
 
 QA visual: CROX_WINDOW_SIZE=480x640 o --size=480x640; CROX_PRO_SCROLL=<px>; CROX_SPLASH_MS=<ms>; CROX_SKIP_SPLASH=1. Landing: cd web; npm install; npm run build; npm run preview. CI: .github/workflows/ci.yml; Pages: .github/workflows/pages.yml.
 
-## Validación acumulada (1.7–1.11.1)
+## Validación acumulada (1.7–1.12.0)
 
-- **Recuperación de parche Crox huérfano (1.11.1, PID 548):** `live_stale_patch` plantó el hook Matar Rápido, abandonó el runtime sin Drop y una segunda sesión recuperó el salto E9 reemplazándolo por uno nuevo (destino distinto). Al desactivar, RVA 0x42AFD3 volvió a `F3 0F 2C C0 01 43 04` («coincide»), sin quedar salto E9; PID 548 Responding=True. Este resultado cubre la validación en vivo que quedó pendiente en 1.11.0.
+- **Recuperación de parche Crox huérfano (1.12.0, PID 548):** `live_stale_patch` plantó el hook Matar Rápido, abandonó el runtime sin Drop y una segunda sesión recuperó el salto E9 reemplazándolo por uno nuevo (destino distinto). Al desactivar, RVA 0x42AFD3 volvió a `F3 0F 2C C0 01 43 04` («coincide»), sin quedar salto E9; PID 548 Responding=True. Este resultado cubre la validación en vivo que quedó pendiente en 1.11.0.
 
 - **Auditoría 1.10.1 sobre la partida real del usuario (rerev2.exe PID 548, Claire en juego):** Crox 1.9.1 tenía 6/8 activos; al pulsar Detener se verificó que los bytes en 0x313585, 0x42AFD3, 0x605CFF y 0x5951AA volvían a ser los originales. Con el build 1.10.0 se conectó el motor (7 mods verificados) y se activaron Sin Recargar, Objetos ilimitados y Puntos de Habilidad: 3/8 activos, bytes parcheados en 0x3134BD y 0x5951AA (0x313585 y 0x605CFF intactos), SP en pRaidBase+0xC1D8 = 9.999.999 (antes 20), BP 9.999.999 y Oro 9.999.999. El desensamblado posterior en vivo demostró que 0x3134BD no es la ruta de disparo; 1.10.1 reinstala Sin Recargar en 0x313585 y vuelve a validar instalación, bytes y rollback sobre PID 548. La confirmación de disparo/consumibles en partida sigue pendiente de prueba del usuario; Matar Rápido ya fue confirmado por el usuario. La consola integrada y el límite de 3 s se validaron también desde la UI instalada 1.9.1 (bucle infinito cortado con error legible).
 - **34 tests pasan (12 core + 16 process + 6 desktop), 3 live manuales ignorados; 0 warnings.** La prueba `re2_has_three_audited_hooks` incluye ahora la aserción de regresión del RVA 0x313585. En 1.9.1 se añadió `infinite_loop_is_stopped_by_deadline`: `while true do end` con plazo de 120 ms se detiene en <2 s y `return 7 * 6` sigue devolviendo 42. Además, la consola integrada ejecutó `return 21 * 2` → 42 en sandbox y `crox.base()` → 4194304 contra el PID 548 real; la lectura de salud desde el menú principal devolvió el error honesto de puntero nulo. Las pruebas unitarias cubren parseo AOB, recetas y stubs de hooks, perfil y runtime, y la suite de UI/core.

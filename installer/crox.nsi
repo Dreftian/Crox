@@ -2,7 +2,7 @@
 !include "LogicLib.nsh"
 
 !define APP_NAME "Crox"
-!define APP_VERSION "1.11.1"
+!define APP_VERSION "1.12.0"
 !define APP_PUBLISHER "Dreitz"
 !define APP_EXE "Crox.exe"
 !define APP_UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_NAME}"
@@ -120,6 +120,7 @@ File "..\docs\capturas\crox-v1.7-motor-hooks.png"
   File "..\\docs\\capturas\\crox-v1.8-pulse.png"
   File "..\\docs\\capturas\\crox-v1.8-mejores-momentos.png"
   File "..\\docs\\capturas\\crox-v1.8-pro-hero.png"
+  File "..\\docs\\capturas\\crox-v1.12-ficha-re2.png"
 
   SetOutPath "$INSTDIR"
   WriteUninstaller "$INSTDIR\Uninstall.exe"

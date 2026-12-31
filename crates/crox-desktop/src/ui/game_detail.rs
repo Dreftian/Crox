@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use crox_core::model::{ModCategory, ModEntry, ModKind};
 use crox_process::AudioCue;
 use egui::{
-    pos2, vec2, Align2, Color32, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, UiBuilder,
+    pos2, vec2, Align2, Color32, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Ui, UiBuilder,
 };
 
 use crate::app::{CroxApp, GameTab, Route};
@@ -1107,34 +1107,20 @@ pub fn render(app: &mut CroxApp, ui: &mut Ui, game_id: &str) {
         .map(|s| s.game_id == game.id)
         .unwrap_or(false);
     let total_mods = game.mods.len();
-    let active_mods = game
-        .mods
-        .iter()
-        .filter(|m| matches!(m.kind, ModKind::Toggle { enabled: true }))
-        .count();
-    let sessions_count = app.state.sessions.iter().filter(|s| s.game_id == game.id).count();
-    let clips_count = app.state.clips.iter().filter(|c| c.game_title == game.title).count();
-    let pins: Vec<(String, f32, f32)> = app
-        .state
-        .map_pins
-        .iter()
-        .filter(|p| p.game_id == game.id)
-        .map(|p| (p.label.clone(), p.x, p.y))
-        .collect();
     let accent = Color32::from_rgb(game.accent_rgb[0], game.accent_rgb[1], game.accent_rgb[2]);
     if total_mods == 0 {
         render_without_mods(app, ui, &game, game_id, lang, accent);
         return;
     }
 
-    const LEFT_MARGIN: f32 = 20.0;
-    const RIGHT_MARGIN: f32 = 14.0;
+    const LEFT_MARGIN: f32 = 22.0;
+    const RIGHT_MARGIN: f32 = 30.0;
     const TOP_MARGIN: f32 = 14.0;
-    const GAP: f32 = 14.0;
+    const GAP: f32 = 28.0;
     let raw_avail = (ui.available_width() - LEFT_MARGIN - RIGHT_MARGIN).max(0.0);
     let compact_page = raw_avail < 760.0;
     let avail_w = raw_avail.max(640.0);
-    let right_w = 408.0_f32.min((avail_w * 0.37).max(330.0));
+    let right_w = 400.0_f32.min((avail_w * 0.37).max(300.0));
     let left_w = (avail_w - right_w - GAP).max(360.0);
 
     egui::Frame::new()
@@ -1143,7 +1129,7 @@ pub fn render(app: &mut CroxApp, ui: &mut Ui, game_id: &str) {
             left: LEFT_MARGIN as i8,
             right: RIGHT_MARGIN as i8,
             top: TOP_MARGIN as i8,
-            bottom: 24,
+            bottom: 0,
         })
         .show(ui, |ui| {
             ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
@@ -1158,20 +1144,20 @@ pub fn render(app: &mut CroxApp, ui: &mut Ui, game_id: &str) {
             let (header_rect, _) = ui.allocate_exact_size(vec2(full_w, 122.0), Sense::hover());
             let hx = header_rect.left();
             let hy = header_rect.top();
-            let cover = Rect::from_min_size(pos2(hx, hy + 16.0), vec2(56.0, 80.0));
-            painter.rect_filled(cover, 10.0, rgba(30, 34, 42, 235));
+            let cover = Rect::from_min_size(pos2(hx + 3.0, hy + 16.0), vec2(58.0, 80.0));
+            painter.rect_filled(cover, 8.0, rgba(30, 34, 42, 235));
             let portrait = game.steam_app_id.and_then(|a| app.art.cover(a));
             if let Some(tid) = portrait {
                 egui::Image::new(egui::load::SizedTexture::new(tid, cover.size()))
                     .fit_to_exact_size(cover.size())
-                    .corner_radius(10)
+                    .corner_radius(8)
                     .paint_at(ui, cover);
             } else if let Some(tid) = game.steam_app_id.and_then(|a| app.art.icon(a).or_else(|| app.art.row(a))).or_else(|| app.art.row(0)) {
                 // Without a portrait asset keep the square tile undistorted inside the 56×80 well.
-                let sq = Rect::from_center_size(cover.center(), vec2(56.0, 56.0));
+                let sq = Rect::from_center_size(cover.center(), vec2(58.0, 58.0));
                 egui::Image::new(egui::load::SizedTexture::new(tid, sq.size()))
                     .fit_to_exact_size(sq.size())
-                    .corner_radius(10)
+                    .corner_radius(8)
                     .paint_at(ui, sq);
             } else {
                 painter.text(
@@ -1182,12 +1168,12 @@ pub fn render(app: &mut CroxApp, ui: &mut Ui, game_id: &str) {
                     accent,
                 );
             }
-            let title_galley = truncated_galley(&painter, &game.title, fid(24.0, FONT_EXTRA), WHITE, full_w - 460.0);
-            painter.galley(pos2(hx + 68.0, hy + 14.0), title_galley, WHITE);
+            let title_galley = truncated_galley(&painter, &game.title, fid(26.0, FONT_BOLD), WHITE, full_w - 500.0);
+            painter.galley(pos2(hx + 85.0, hy + 12.0), title_galley, WHITE);
 
-            let ctrl_y = hy + 76.0;
-            let play_rect = Rect::from_min_size(pos2(hx + 68.0, ctrl_y - 19.0), vec2(168.0, 38.0));
-            let split_x = play_rect.left() + 104.0;
+            let ctrl_y = hy + 79.0;
+            let play_rect = Rect::from_min_size(pos2(hx + 59.0, ctrl_y - 20.0), vec2(168.0, 40.0));
+            let split_x = play_rect.left() + 116.0;
             let play_resp = ui.interact(
                 Rect::from_min_max(play_rect.min, pos2(split_x, play_rect.bottom())),
                 ui.id().with("gd_play"),
@@ -1200,55 +1186,49 @@ pub fn render(app: &mut CroxApp, ui: &mut Ui, game_id: &str) {
             } else {
                 WHITE
             };
-            painter.rect_filled(play_rect, 10.0, btn_fill);
-            painter.line_segment(
-                [pos2(split_x, play_rect.top() + 9.0), pos2(split_x, play_rect.bottom() - 9.0)],
-                Stroke::new(1.0_f32, rgba(20, 23, 28, 50)),
-            );
+            let play_left = Rect::from_min_max(play_rect.min, pos2(split_x - 2.0, play_rect.bottom()));
+            let play_right = Rect::from_min_max(pos2(split_x + 2.0, play_rect.top()), play_rect.max);
+            painter.rect_filled(play_left, 20.0, btn_fill);
+            painter.rect_filled(play_right, 20.0, if drop_resp.hovered() { rgba(112, 116, 124, 240) } else { rgba(88, 92, 100, 232) });
             let play_label = if is_session {
                 crox_core::i18n::tr(lang, "Detener", "Stop")
             } else {
                 crox_core::i18n::tr(lang, "Jugar", "Play")
             };
-            draw_play(&painter, pos2(play_rect.left() + 27.0, play_rect.center().y), INK, 11.0);
+            draw_play(&painter, pos2(play_rect.left() + 23.0, play_rect.center().y), INK, 10.5);
             painter.text(
-                pos2(play_rect.left() + 44.0, play_rect.center().y),
+                pos2(play_rect.left() + 41.0, play_rect.center().y),
                 Align2::LEFT_CENTER,
                 play_label,
                 fid(14.0, FONT_BOLD),
                 INK,
             );
-            draw_chevron(&painter, pos2(split_x + 17.0, play_rect.center().y), true, INK, 4.0);
+            draw_chevron(&painter, pos2(play_right.center().x, play_rect.center().y), true, WHITE, 4.0);
 
             let right = header_rect.right();
-            let dots_c = pos2(right - 17.0, ctrl_y);
-            let help_rect = Rect::from_min_size(pos2(dots_c.x - 17.0 - 8.0 - 82.0, ctrl_y - 18.0), vec2(82.0, 36.0));
-            let pro_rect = Rect::from_min_size(pos2(help_rect.left() - 8.0 - 184.0, ctrl_y - 18.0), vec2(184.0, 36.0));
-            let bell_c = pos2(pro_rect.left() - 27.0, ctrl_y);
-            let star_c = pos2(bell_c.x - 40.0, ctrl_y);
-            let star_rect = Rect::from_center_size(star_c, vec2(36.0, 36.0));
-            let bell_rect = Rect::from_center_size(bell_c, vec2(36.0, 36.0));
-            let dots_rect = Rect::from_center_size(dots_c, vec2(34.0, 36.0));
+            let dots_c = pos2(right - 20.0, ctrl_y);
+            let help_rect = Rect::from_min_size(pos2(right - 149.0, ctrl_y - 20.0), vec2(100.0, 40.0));
+            let pro_rect = Rect::from_min_size(pos2(right - 374.0, ctrl_y - 20.0), vec2(216.0, 40.0));
+            let fav_rect = Rect::from_min_size(pos2(right - 465.0, ctrl_y - 20.0), vec2(82.0, 40.0));
+            let star_c = pos2(fav_rect.left() + 21.0, ctrl_y);
+            let bell_c = pos2(fav_rect.left() + 61.0, ctrl_y);
+            let star_rect = Rect::from_min_max(fav_rect.min, pos2(fav_rect.center().x, fav_rect.max.y));
+            let bell_rect = Rect::from_min_max(pos2(fav_rect.center().x, fav_rect.min.y), fav_rect.max);
+            let dots_rect = Rect::from_center_size(dots_c, vec2(40.0, 40.0));
             let star_resp = ui.interact(star_rect, ui.id().with("gd_star"), Sense::click());
             let bell_resp = ui.interact(bell_rect, ui.id().with("gd_bell"), Sense::click());
             let pro_resp = ui.interact(pro_rect, ui.id().with("gd_pro"), Sense::click());
             let help_resp = ui.interact(help_rect, ui.id().with("gd_help"), Sense::click());
             let dots_resp = ui.interact(dots_rect, ui.id().with("gd_dots"), Sense::click());
 
-            for (r, hovered) in [
-                (star_rect, star_resp.hovered()),
-                (bell_rect, bell_resp.hovered()),
-                (help_rect, help_resp.hovered()),
-                (dots_rect, dots_resp.hovered()),
-            ] {
-                painter.rect_filled(r, 18.0, if hovered { rgba(70, 73, 82, 180) } else { rgba(21, 24, 30, 118) });
-                painter.rect_stroke(r, 18.0, Stroke::new(1.0_f32, rgba(255, 255, 255, 22)), StrokeKind::Inside);
-            }
+            painter.rect_filled(fav_rect, 20.0, if star_resp.hovered() || bell_resp.hovered() { rgba(255, 255, 255, 46) } else { rgba(255, 255, 255, 25) });
+            painter.line_segment([pos2(fav_rect.center().x, ctrl_y - 9.0), pos2(fav_rect.center().x, ctrl_y + 9.0)], Stroke::new(1.0_f32, rgba(255, 255, 255, 26)));
+            painter.rect_filled(help_rect, 20.0, if help_resp.hovered() { rgba(255, 255, 255, 46) } else { rgba(255, 255, 255, 25) });
+            painter.rect_filled(dots_rect, 20.0, if dots_resp.hovered() { rgba(255, 255, 255, 46) } else { rgba(255, 255, 255, 25) });
             draw_star(&painter, star_c, 7.6, if game.favorite { YELLOW } else { WHITE }, game.favorite);
             draw_bell(&painter, bell_c, WHITE);
             // Mods guardados pill
-            painter.rect_filled(pro_rect, 18.0, if pro_resp.hovered() { rgba(60, 64, 73, 170) } else { rgba(21, 24, 30, 118) });
-            painter.rect_stroke(pro_rect, 18.0, Stroke::new(1.0_f32, rgba(255, 255, 255, 22)), StrokeKind::Inside);
+            painter.rect_filled(pro_rect, 20.0, if pro_resp.hovered() { rgba(255, 255, 255, 46) } else { rgba(255, 255, 255, 25) });
             let sw_r = Rect::from_center_size(pos2(pro_rect.left() + 24.0, ctrl_y), vec2(28.0, 16.0));
             let save_on = app.state.settings.save_mods_enabled;
             painter.rect_filled(sw_r, 8.0, if save_on { CYAN } else { rgba(255, 255, 255, 40) });
@@ -1258,7 +1238,7 @@ pub fn render(app: &mut CroxApp, ui: &mut Ui, game_id: &str) {
                 pos2(pro_rect.left() + 45.0, ctrl_y),
                 Align2::LEFT_CENTER,
                 crox_core::i18n::tr(lang, "Mods guardados", "Saved mods"),
-                fid(10.8, FONT_BOLD),
+                fid(12.6, FONT_BOLD),
                 WHITE,
             );
             let pro_badge = Rect::from_min_size(pos2(pro_rect.right() - 38.0, ctrl_y - 7.5), vec2(28.0, 15.0));
@@ -1267,11 +1247,9 @@ pub fn render(app: &mut CroxApp, ui: &mut Ui, game_id: &str) {
             mesh_rect(&painter, pro_badge, pro_a, pro_a, pro_b, pro_b);
             painter.text(pro_badge.center(), Align2::CENTER_CENTER, "PRO", fid(8.2, FONT_EXTRA), WHITE);
             // Help pill
-            painter.rect_filled(help_rect, 18.0, if help_resp.hovered() { rgba(70, 73, 82, 180) } else { rgba(21, 24, 30, 118) });
-            painter.rect_stroke(help_rect, 18.0, Stroke::new(1.0_f32, rgba(255, 255, 255, 22)), StrokeKind::Inside);
-            painter.circle_stroke(pos2(help_rect.left() + 19.0, ctrl_y), 6.4, Stroke::new(1.6_f32, WHITE));
-            painter.text(pos2(help_rect.left() + 19.0, ctrl_y - 0.5), Align2::CENTER_CENTER, "?", fid(10.0, FONT_BOLD), WHITE);
-            painter.text(pos2(help_rect.left() + 32.0, ctrl_y), Align2::LEFT_CENTER, crox_core::i18n::tr(lang, "Ayuda", "Help"), fid(11.6, FONT_BOLD), WHITE);
+            painter.circle_stroke(pos2(help_rect.left() + 22.0, ctrl_y), 6.4, Stroke::new(1.6_f32, WHITE));
+            painter.text(pos2(help_rect.left() + 22.0, ctrl_y - 0.5), Align2::CENTER_CENTER, "?", fid(10.0, FONT_BOLD), WHITE);
+            painter.text(pos2(help_rect.left() + 36.0, ctrl_y), Align2::LEFT_CENTER, crox_core::i18n::tr(lang, "Ayuda", "Help"), fid(12.6, FONT_BOLD), WHITE);
             // Dots
             for dx in [-6.0, 0.0, 6.0] {
                 painter.circle_filled(pos2(dots_c.x + dx, ctrl_y), 1.8, WHITE);
@@ -1323,7 +1301,7 @@ pub fn render(app: &mut CroxApp, ui: &mut Ui, game_id: &str) {
                 ui.memory_mut(|m| m.data.insert_temp(menu_id, menu_open));
             }
 
-            ui.add_space(10.0);
+            ui.add_space(5.0);
 
             if app.game_tab != GameTab::Customize {
                 let panel_h = (ui.available_height() - 4.0).clamp(340.0, 640.0);
@@ -1334,35 +1312,27 @@ pub fn render(app: &mut CroxApp, ui: &mut Ui, game_id: &str) {
             }
 
             // ───────────────────────── Toolbar ─────────────────────────
-            let (tb_rect, _) = ui.allocate_exact_size(vec2(full_w, 34.0), Sense::hover());
-            let chip_rect = Rect::from_min_size(pos2(tb_rect.left(), tb_rect.top() + 1.0), vec2(84.0, 32.0));
+            let (tb_rect, _) = ui.allocate_exact_size(vec2(full_w, 32.0), Sense::hover());
+            let chip_rect = Rect::from_min_size(tb_rect.min, vec2(80.0, 32.0));
             let chip_resp = ui.interact(chip_rect, ui.id().with("gd_chip_all"), Sense::click());
             painter.rect_filled(chip_rect, 16.0, if chip_resp.hovered() { Color32::from_rgb(228, 232, 238) } else { WHITE });
-            draw_grid_icon(&painter, Rect::from_center_size(pos2(chip_rect.left() + 21.0, chip_rect.center().y), vec2(16.0, 16.0)), INK);
-            painter.text(pos2(chip_rect.left() + 36.0, chip_rect.center().y), Align2::LEFT_CENTER, "Todos", fid(12.6, FONT_BOLD), INK);
+            draw_grid_icon(&painter, Rect::from_center_size(pos2(chip_rect.left() + 20.0, chip_rect.center().y), vec2(15.0, 15.0)), INK);
+            painter.text(pos2(chip_rect.left() + 34.0, chip_rect.center().y), Align2::LEFT_CENTER, "Todos", fid(12.8, FONT_BOLD), INK);
             if chip_resp.clicked() {
                 app.selected_category = None;
                 app.pinned_only = false;
                 app.game_mod_search.clear();
             }
-            let search_w = 360.0_f32.min((full_w * 0.42).max(240.0));
-            let search_rect = Rect::from_min_size(pos2(tb_rect.left() + (full_w - search_w) * 0.5 - 40.0, tb_rect.top()), vec2(search_w, 32.0));
-            painter.rect_filled(search_rect, 10.0, rgba(255, 255, 255, 26));
-            painter.rect_stroke(search_rect, 10.0, Stroke::new(1.0_f32, rgba(255, 255, 255, 28)), StrokeKind::Inside);
+            let search_w = 254.0_f32.min((full_w * 0.42).max(220.0));
+            let search_rect = Rect::from_min_size(pos2(tb_rect.left() + (full_w - search_w) * 0.5 - 39.0, tb_rect.top()), vec2(search_w, 32.0));
+            painter.rect_filled(search_rect, 16.0, rgba(255, 255, 255, 26));
             draw_magnifier(&painter, pos2(search_rect.left() + 17.0, search_rect.center().y), rgba(255, 255, 255, 215));
-            let filter_rect = Rect::from_center_size(pos2(search_rect.right() + 26.0, tb_rect.top() + 17.0), vec2(32.0, 32.0));
+            let filter_rect = Rect::from_center_size(pos2(search_rect.right() + 26.0, tb_rect.center().y), vec2(32.0, 32.0));
             let filter_resp = ui.interact(filter_rect, ui.id().with("gd_filter"), Sense::click());
-            painter.rect_filled(filter_rect, 16.0, if app.pinned_only { CYAN } else if filter_resp.hovered() { rgba(100, 104, 114, 200) } else { rgba(255, 255, 255, 26) });
+            painter.rect_filled(filter_rect, 16.0, if app.pinned_only { WHITE } else if filter_resp.hovered() { rgba(255, 255, 255, 46) } else { rgba(255, 255, 255, 26) });
             draw_filter_icon(&painter, filter_rect, if app.pinned_only { INK } else { WHITE });
             if filter_resp.clicked() {
                 app.pinned_only = !app.pinned_only;
-            }
-            let add_rect = Rect::from_min_size(pos2(search_rect.right() + 52.0, tb_rect.top()), vec2(66.0, 32.0));
-            let add_resp = ui.interact(add_rect, ui.id().with("gd_add_mod"), Sense::click());
-            painter.rect_filled(add_rect, 9.0, if add_resp.hovered() { Color32::from_rgb(246, 255, 96) } else { YELLOW });
-            painter.text(add_rect.center(), Align2::CENTER_CENTER, "+ Mod", fid(12.2, FONT_BOLD), INK);
-            if add_resp.clicked() {
-                app.show_add_mod_modal = true;
             }
             let hint = format!(
                 "{} {} mods",
@@ -1386,49 +1356,60 @@ pub fn render(app: &mut CroxApp, ui: &mut Ui, game_id: &str) {
                     .text_color(WHITE),
             );
 
-            ui.add_space(12.0);
+            ui.add_space(18.0);
 
             // ───────────────────────── Filter mods ─────────────────────────
             let query = app.game_mod_search.trim().to_lowercase();
-            let mut groups: Vec<(ModCategory, Vec<ModEntry>)> = Vec::new();
+            let matches_query = |m: &ModEntry| {
+                query.is_empty()
+                    || m.name_es.to_lowercase().contains(&query)
+                    || m.name_en.to_lowercase().contains(&query)
+                    || m.description_es.to_lowercase().contains(&query)
+                    || m.description_en.to_lowercase().contains(&query)
+            };
+            // Cada grupo: None = Fijados (como Wand, los fijados también permanecen en su categoría).
+            let mut groups: Vec<(Option<ModCategory>, Vec<ModEntry>)> = Vec::new();
+            let pinned_items: Vec<ModEntry> = game
+                .mods
+                .iter()
+                .filter(|m| m.pinned && matches_query(m))
+                .cloned()
+                .collect();
+            if !pinned_items.is_empty() {
+                groups.push((None, pinned_items));
+            }
             for cat in ModCategory::ALL {
                 let items: Vec<ModEntry> = game
                     .mods
                     .iter()
-                    .filter(|m| {
-                        m.category == cat
-                            && (!app.pinned_only || m.pinned)
-                            && (query.is_empty()
-                                || m.name_es.to_lowercase().contains(&query)
-                                || m.name_en.to_lowercase().contains(&query)
-                                || m.description_es.to_lowercase().contains(&query)
-                                || m.description_en.to_lowercase().contains(&query))
-                    })
+                    .filter(|m| m.category == cat && (!app.pinned_only || m.pinned) && matches_query(m))
                     .cloned()
                     .collect();
-                if !items.is_empty() {
-                    groups.push((cat, items));
-                }
+                if !items.is_empty() { groups.push((Some(cat), items)); }
             }
             let collapsed_key = ui.id().with("gd_collapsed_groups");
             let mut collapsed: HashSet<String> = ui
                 .memory(|m| m.data.get_temp(collapsed_key).unwrap_or_default());
-            let mut mods_h = 12.0_f32;
+            let mut mods_h = 6.0_f32;
             for (cat, items) in &groups {
-                mods_h += 38.0;
-                if !collapsed.contains(&format!("{:?}", cat)) {
-                    mods_h += items.len() as f32 * 36.0;
-                }
-                mods_h += 8.0;
+                let key = cat.map(|c| format!("{:?}", c)).unwrap_or_else(|| "pinned".to_string());
+                mods_h += 42.0;
+                if !collapsed.contains(&key) { mods_h += items.len() as f32 * 44.0; }
+                mods_h += 18.0;
             }
-            if groups.is_empty() {
-                mods_h = 128.0;
-            }
-            let right_h = 472.0_f32.max(112.0 + 16.0 + 220.0);
+            if groups.is_empty() { mods_h = 128.0; }
+            let view_h = ui.available_height().max(520.0);
+            let cols_h = mods_h.max(view_h);
 
-            let (cols_rect, _) = ui.allocate_exact_size(vec2(full_w, mods_h.max(right_h)), Sense::hover());
-            let left_rect = Rect::from_min_size(cols_rect.min, vec2(left_w, mods_h));
-            let right_rect = Rect::from_min_size(pos2(cols_rect.left() + left_w + GAP, cols_rect.top()), vec2(right_w, right_h));
+            let (cols_rect, _) = ui.allocate_exact_size(vec2(full_w, cols_h), Sense::hover());
+            let left_rect = Rect::from_min_size(cols_rect.min, vec2(left_w, cols_h));
+            // Rail de Wand: ocupa la ventana; su pie PRO queda visible abajo aunque la lista siga bajando.
+            let right_rect = Rect::from_min_size(pos2(cols_rect.left() + left_w + GAP, cols_rect.top() - 5.0), vec2(right_w, view_h + 5.0));
+
+            // Fondo sólido de Wand bajo la zona de paneles; el arte solo queda en la cabecera.
+            let screen_r = ui.max_rect();
+            let dim_rect = Rect::from_min_max(pos2(screen_r.left(), cols_rect.top()), screen_r.max);
+            painter.rect_filled(dim_rect, 0.0, Color32::from_rgb(29, 32, 37));
 
             // ───────────────────────── Left: mods panel ─────────────────────────
             let le = ui.new_child(
@@ -1437,8 +1418,7 @@ pub fn render(app: &mut CroxApp, ui: &mut Ui, game_id: &str) {
                     .layout(egui::Layout::top_down(egui::Align::Min)),
             );
             let lp = le.painter().clone();
-            lp.rect_filled(left_rect, 14.0, rgba(17, 20, 25, 198));
-            lp.rect_stroke(left_rect, 14.0, Stroke::new(1.0_f32, rgba(255, 255, 255, 16)), StrokeKind::Inside);
+            lp.rect_filled(left_rect, 10.0, Color32::from_rgb(33, 35, 40));
             let mut actions: Vec<ModAction> = Vec::new();
             if groups.is_empty() {
                 lp.text(
@@ -1449,307 +1429,211 @@ pub fn render(app: &mut CroxApp, ui: &mut Ui, game_id: &str) {
                     rgba(255, 255, 255, 170),
                 );
             }
-            let mut y = left_rect.top() + 8.0;
+            let mut y = left_rect.top() + 6.0;
             let active_capture = app.capturing_hotkey.clone();
-            for (cat, items) in &groups {
-                let cat_key = format!("{:?}", cat);
+            for (group_cat, items) in &groups {
+                let cat_key = group_cat.map(|c| format!("{:?}", c)).unwrap_or_else(|| "pinned".to_string());
                 let is_collapsed = collapsed.contains(&cat_key);
-                let header_rect = Rect::from_min_size(pos2(left_rect.left(), y), vec2(left_rect.width(), 38.0));
+                let header_rect = Rect::from_min_size(pos2(left_rect.left(), y), vec2(left_rect.width(), 42.0));
                 let h_resp = le.interact(header_rect, le.id().with(("gd_group", cat_key.clone())), Sense::click());
                 if h_resp.hovered() {
-                    lp.rect_filled(Rect::from_min_size(header_rect.min + vec2(6.0, 2.0), vec2(header_rect.width() - 12.0, 34.0)), 8.0, rgba(255, 255, 255, 10));
+                    lp.rect_filled(Rect::from_min_size(header_rect.min + vec2(6.0, 2.0), vec2(header_rect.width() - 12.0, 38.0)), 8.0, rgba(255, 255, 255, 8));
                 }
-                draw_cat_icon(&lp, pos2(left_rect.left() + 24.0, header_rect.center().y), *cat, WHITE);
-                let cat_label = cat.label(lang);
-                lp.text(pos2(left_rect.left() + 42.0, header_rect.center().y), Align2::LEFT_CENTER, cat_label, fid(13.8, FONT_BOLD), WHITE);
-                let cw = le.painter().layout_no_wrap(cat_label.to_string(), fid(13.8, FONT_BOLD), WHITE).size().x;
-                lp.text(pos2(left_rect.left() + 48.0 + cw, header_rect.center().y + 1.0), Align2::LEFT_CENTER, format!("{}", items.len()), fid(10.8, FONT_SEMI), rgba(255, 255, 255, 105));
-                draw_chevron(&lp, pos2(header_rect.right() - 21.0, header_rect.center().y), !is_collapsed, rgba(255, 255, 255, 160), 4.0);
+                let hcy = header_rect.center().y;
+                if let Some(cat) = group_cat {
+                    draw_cat_icon(&lp, pos2(left_rect.left() + 24.0, hcy), *cat, WHITE);
+                } else {
+                    // Pin icon for the "Fijados" header.
+                    let pr = Rect::from_center_size(pos2(left_rect.left() + 24.0, hcy), vec2(15.0, 17.0));
+                    draw_pin(&lp, pr, WHITE, true);
+                }
+                let cat_label = group_cat.map(|c| c.label(lang)).unwrap_or_else(|| crox_core::i18n::tr(lang, "Fijados", "Pinned"));
+                lp.text(pos2(left_rect.left() + 43.0, hcy), Align2::LEFT_CENTER, cat_label, fid(13.8, FONT_BOLD), WHITE);
+                draw_chevron(&lp, pos2(header_rect.right() - 22.0, hcy), !is_collapsed, rgba(255, 255, 255, 130), 3.6);
                 if h_resp.clicked() {
-                    if is_collapsed {
-                        collapsed.remove(&cat_key);
-                    } else {
-                        collapsed.insert(cat_key.clone());
-                    }
+                    if is_collapsed { collapsed.remove(&cat_key); } else { collapsed.insert(cat_key.clone()); }
                 }
-                y += 38.0;
+                y += 42.0;
                 if !is_collapsed {
                     for m in items {
-                        let row_rect = Rect::from_min_size(pos2(left_rect.left(), y), vec2(left_rect.width(), 36.0));
-                        let row_resp = le.interact(row_rect, le.id().with(("gd_row", m.id.clone())), Sense::hover());
+                        let row_rect = Rect::from_min_size(pos2(left_rect.left(), y), vec2(left_rect.width(), 44.0));
+                        let row_resp = le.interact(row_rect, le.id().with(("gd_row", m.id.clone(), cat_key.clone())), Sense::hover());
                         if row_resp.hovered() {
-                            lp.rect_filled(Rect::from_min_size(row_rect.min + vec2(2.0, 0.0), vec2(row_rect.width() - 4.0, 35.0)), 8.0, rgba(255, 255, 255, 11));
-                            lp.rect_filled(Rect::from_min_size(row_rect.min + vec2(2.0, 0.0), vec2(2.0, 35.0)), 1.0, rgba(accent.r(), accent.g(), accent.b(), 180));
+                            lp.rect_filled(Rect::from_min_size(row_rect.min + vec2(4.0, 1.0), vec2(row_rect.width() - 8.0, 42.0)), 8.0, rgba(255, 255, 255, 9));
                         }
                         let cy = row_rect.center().y;
-                        draw_bolt(&lp, pos2(row_rect.left() + 22.0, cy), rgba(255, 255, 255, 155));
+                        draw_bolt(&lp, pos2(row_rect.left() + 17.0, cy), rgba(255, 255, 255, 128));
                         let right = row_rect.right();
-                        let trash_c = pos2(right - 21.0, cy);
-                        let pin_c = pos2(right - 49.0, cy);
-                        let trash_rect = Rect::from_center_size(trash_c, vec2(20.0, 24.0));
-                        let pin_rect = Rect::from_center_size(pin_c, vec2(20.0, 24.0));
-                        let trash_resp = le.interact(trash_rect, le.id().with(("gd_del", m.id.clone())), Sense::click());
-                        let pin_resp = le.interact(pin_rect, le.id().with(("gd_pin", m.id.clone())), Sense::click());
+                        let trash_c = pos2(right - 56.0, cy);
+                        let pin_c = pos2(right - 30.0, cy);
+                        let trash_rect = Rect::from_center_size(trash_c, vec2(22.0, 26.0));
+                        let pin_rect = Rect::from_center_size(pin_c, vec2(22.0, 26.0));
+                        let trash_resp = le.interact(trash_rect, le.id().with(("gd_del", m.id.clone(), cat_key.clone())), Sense::click());
+                        let pin_resp = le.interact(pin_rect, le.id().with(("gd_pin", m.id.clone(), cat_key.clone())), Sense::click());
                         let hover_row = row_resp.hovered();
-                        draw_pin(&lp, pin_rect, if m.pinned { YELLOW } else if pin_resp.hovered() { rgba(255, 255, 255, 190) } else if hover_row { rgba(255, 255, 255, 135) } else { rgba(255, 255, 255, 0) }, m.pinned);
+                        // Wand muestra siempre el alfiler; el usado se aclara y la papelera aparece al pasar el ratón.
+                        let pin_col = if pin_resp.hovered() { rgba(255, 255, 255, 220) } else if m.pinned { rgba(255, 255, 255, 172) } else { rgba(255, 255, 255, 96) };
+                        draw_pin(&lp, pin_rect, pin_col, true);
                         draw_trash(&lp, trash_rect, if trash_resp.hovered() { rgba(255, 120, 120, 230) } else if hover_row { rgba(255, 255, 255, 150) } else { rgba(255, 255, 255, 0) });
-                        if pin_resp.clicked() {
-                            actions.push(ModAction::Pin(m.id.clone()));
-                        }
-                        if trash_resp.clicked() {
-                            actions.push(ModAction::Delete(m.id.clone()));
-                        }
-                        // name
+                        if pin_resp.clicked() { actions.push(ModAction::Pin(m.id.clone())); }
+                        if trash_resp.clicked() { actions.push(ModAction::Delete(m.id.clone())); }
+                        // Nombre del mod.
                         let name = if lang == crox_core::model::Language::Es { &m.name_es } else { &m.name_en };
-                        let name_max = (row_rect.width() - 38.0 - 304.0).max(80.0);
-                        let name_galley = truncated_galley(&lp, name, fid(13.2, FONT_BOLD), WHITE, name_max.max(80.0));
+                        let name_max = (row_rect.width() - 37.0 - 410.0).max(80.0);
+                        let name_galley = truncated_galley(&lp, name, fid(13.8, FONT_BOLD), WHITE, name_max);
                         let nw = name_galley.size().x;
-                        lp.galley(pos2(row_rect.left() + 38.0, cy - name_galley.size().y * 0.5 - 0.5), name_galley, WHITE);
-                        if m.tier == 'A' {
-                            let info_c = pos2(row_rect.left() + 38.0 + nw + 11.0, cy);
+                        lp.galley(pos2(row_rect.left() + 37.0, cy - name_galley.size().y * 0.5 - 0.5), name_galley, WHITE);
+                        // El punto amarillo de ayuda aparece solo en mods que traen explicación (como Wand).
+                        if m.tier == 'A' && (!m.description_es.is_empty() || !m.description_en.is_empty()) {
+                            let info_c = pos2(row_rect.left() + 37.0 + nw + 11.0, cy);
                             let info_rect = Rect::from_center_size(info_c, vec2(20.0, 20.0));
-                            let info_resp = le.interact(info_rect, le.id().with(("gd_info", m.id.clone())), Sense::click());
+                            let info_resp = le.interact(info_rect, le.id().with(("gd_info", m.id.clone(), cat_key.clone())), Sense::click());
                             draw_info(&lp, info_c, if info_resp.hovered() { rgba(255, 255, 130, 255) } else { YELLOW });
                             let info_resp = info_resp.on_hover_text(crox_core::i18n::tr(lang, "Qué hace y cómo está configurado (clic para ver)", "What it does and how it is configured (click to view)"));
                             if info_resp.clicked() { actions.push(ModAction::Info(m.id.clone())); }
                         }
-                        // controls
-                        let seg_x = right - 262.0;
+                        // Controles: misma columna que en Wand (interruptor, atajo, alfiler).
+                        let seg_x = right - 400.0;
                         match &m.kind {
                             ModKind::Toggle { enabled } => {
                                 let tr = Rect::from_min_size(pos2(seg_x, cy - 12.0), vec2(64.0, 24.0));
-                                lp.rect_filled(tr, 7.0, rgba(8, 10, 14, 100));
+                                lp.rect_filled(tr, 12.0, rgba(14, 16, 21, 112));
                                 let off_rect = Rect::from_min_max(tr.min, pos2(tr.center().x, tr.max.y));
                                 let on_rect = Rect::from_min_max(pos2(tr.center().x, tr.min.y), tr.max);
-                                let off_resp = le.interact(off_rect, le.id().with(("gd_off", m.id.clone())), Sense::click());
-                                let on_resp = le.interact(on_rect, le.id().with(("gd_on", m.id.clone())), Sense::click());
+                                let off_resp = le.interact(off_rect, le.id().with(("gd_off", m.id.clone(), cat_key.clone())), Sense::click());
+                                let on_resp = le.interact(on_rect, le.id().with(("gd_on", m.id.clone(), cat_key.clone())), Sense::click());
                                 if *enabled {
-                                    lp.rect_filled(on_rect, 6.5, CYAN);
-                                    lp.text(off_rect.center(), Align2::CENTER_CENTER, "OFF", fid(10.2, FONT_BOLD), rgba(255, 255, 255, 125));
-                                    lp.text(on_rect.center(), Align2::CENTER_CENTER, "ON", fid(10.2, FONT_BOLD), INK);
+                                    lp.rect_filled(on_rect, 12.0, CYAN);
+                                    lp.text(off_rect.center(), Align2::CENTER_CENTER, "OFF", fid(9.8, FONT_BOLD), rgba(255, 255, 255, 110));
+                                    lp.text(on_rect.center(), Align2::CENTER_CENTER, "ON", fid(9.8, FONT_BOLD), INK);
                                 } else {
-                                    lp.rect_filled(off_rect, 6.5, if off_resp.hovered() { rgba(120, 124, 134, 230) } else { rgba(94, 98, 108, 220) });
-                                    lp.text(off_rect.center(), Align2::CENTER_CENTER, "OFF", fid(10.2, FONT_BOLD), WHITE);
-                                    lp.text(on_rect.center(), Align2::CENTER_CENTER, "ON", fid(10.2, FONT_BOLD), rgba(255, 255, 255, 135));
+                                    lp.rect_filled(off_rect, 12.0, if off_resp.hovered() { rgba(128, 132, 142, 235) } else { rgba(92, 96, 106, 224) });
+                                    lp.text(off_rect.center(), Align2::CENTER_CENTER, "OFF", fid(9.8, FONT_BOLD), WHITE);
+                                    lp.text(on_rect.center(), Align2::CENTER_CENTER, "ON", fid(9.8, FONT_BOLD), rgba(255, 255, 255, 100));
                                 }
-                                if off_resp.clicked() && *enabled {
-                                    actions.push(ModAction::Toggle(m.id.clone(), false));
-                                }
-                                if on_resp.clicked() && !*enabled {
-                                    actions.push(ModAction::Toggle(m.id.clone(), true));
-                                }
+                                if off_resp.clicked() && *enabled { actions.push(ModAction::Toggle(m.id.clone(), false)); }
+                                if on_resp.clicked() && !*enabled { actions.push(ModAction::Toggle(m.id.clone(), true)); }
                             }
                             ModKind::Numeric { value, min, max, step, unit } => {
-                                let minus = Rect::from_center_size(pos2(seg_x + 10.0, cy), vec2(20.0, 24.0));
-                                let val_rect = Rect::from_center_size(pos2(seg_x + 52.0, cy), vec2(44.0, 24.0));
-                                let plus = Rect::from_center_size(pos2(seg_x + 94.0, cy), vec2(20.0, 24.0));
-                                let m_resp = le.interact(minus, le.id().with(("gd_minus", m.id.clone())), Sense::click());
-                                let p_resp = le.interact(plus, le.id().with(("gd_plus", m.id.clone())), Sense::click());
-                                lp.rect_filled(minus, 6.0, if m_resp.hovered() { rgba(255, 255, 255, 38) } else { rgba(8, 10, 14, 100) });
-                                lp.rect_filled(plus, 6.0, if p_resp.hovered() { rgba(255, 255, 255, 38) } else { rgba(8, 10, 14, 100) });
+                                let minus = Rect::from_center_size(pos2(seg_x + 10.0, cy), vec2(20.0, 26.0));
+                                let val_rect = Rect::from_center_size(pos2(seg_x + 54.0, cy), vec2(48.0, 26.0));
+                                let plus = Rect::from_center_size(pos2(seg_x + 98.0, cy), vec2(20.0, 26.0));
+                                let m_resp = le.interact(minus, le.id().with(("gd_minus", m.id.clone(), cat_key.clone())), Sense::click());
+                                let p_resp = le.interact(plus, le.id().with(("gd_plus", m.id.clone(), cat_key.clone())), Sense::click());
+                                lp.rect_filled(minus, 8.0, if m_resp.hovered() { rgba(255, 255, 255, 38) } else { rgba(14, 16, 21, 140) });
+                                lp.rect_filled(plus, 8.0, if p_resp.hovered() { rgba(255, 255, 255, 38) } else { rgba(14, 16, 21, 140) });
                                 lp.text(minus.center(), Align2::CENTER_CENTER, "−", fid(12.0, FONT_BOLD), WHITE);
                                 lp.text(plus.center(), Align2::CENTER_CENTER, "+", fid(12.0, FONT_BOLD), WHITE);
-                                lp.rect_filled(val_rect, 6.0, rgba(8, 10, 14, 130));
-                        let val_txt = numeric_label(*value, *step, unit);
+                                lp.rect_filled(val_rect, 8.0, rgba(14, 16, 21, 160));
+                                let val_txt = numeric_label(*value, *step, unit);
                                 lp.text(val_rect.center(), Align2::CENTER_CENTER, val_txt, fid(11.2, FONT_BOLD), WHITE);
-                                if m_resp.clicked() {
-                                    actions.push(ModAction::Numeric(m.id.clone(), (*value - *step).max(*min)));
-                                }
-                                if p_resp.clicked() {
-                                    actions.push(ModAction::Numeric(m.id.clone(), (*value + *step).min(*max)));
-                                }
+                                if m_resp.clicked() { actions.push(ModAction::Numeric(m.id.clone(), (*value - *step).max(*min))); }
+                                if p_resp.clicked() { actions.push(ModAction::Numeric(m.id.clone(), (*value + *step).min(*max))); }
                             }
                             ModKind::Action { count, .. } => {
-                                let apply_rect = Rect::from_min_size(pos2(seg_x, cy - 11.0), vec2(66.0, 22.0));
-                                let a_resp = le.interact(apply_rect, le.id().with(("gd_apply", m.id.clone())), Sense::click());
-                                lp.rect_filled(apply_rect, 6.0, if a_resp.hovered() { Color32::from_rgb(246, 255, 96) } else { YELLOW });
+                                let apply_rect = Rect::from_min_size(pos2(seg_x, cy - 12.0), vec2(72.0, 24.0));
+                                let a_resp = le.interact(apply_rect, le.id().with(("gd_apply", m.id.clone(), cat_key.clone())), Sense::click());
+                                lp.rect_filled(apply_rect, 12.0, if a_resp.hovered() { Color32::from_rgb(248, 249, 251) } else { rgba(255, 255, 255, 230) });
                                 lp.text(apply_rect.center(), Align2::CENTER_CENTER, format!("Aplicar · {}", count), fid(9.8, FONT_BOLD), INK);
-                                if a_resp.clicked() {
-                                    actions.push(ModAction::ActionRun(m.id.clone()));
-                                }
+                                if a_resp.clicked() { actions.push(ModAction::ActionRun(m.id.clone())); }
                             }
                         }
-                        // hotkey pill
-                        let hotkey_rect = Rect::from_min_size(pos2(right - 152.0, cy - 13.0), vec2(84.0, 26.0));
-                        let hk_resp = le.interact(hotkey_rect, le.id().with(("gd_hk", m.id.clone())), Sense::click());
-                        let is_capturing = active_capture
-                            .as_ref()
-                            .map(|(gid, mid)| gid == game_id && mid == &m.id)
-                            .unwrap_or(false);
-                        lp.rect_filled(hotkey_rect, 7.0, if is_capturing { rgba(30, 66, 72, 235) } else if hk_resp.hovered() { rgba(70, 74, 84, 215) } else { rgba(42, 46, 55, 205) });
-                        lp.rect_stroke(hotkey_rect, 7.0, Stroke::new(1.0_f32, if is_capturing { CYAN } else { rgba(255, 255, 255, 18) }), StrokeKind::Inside);
-                        let hk_txt = if is_capturing {
+                        // Atajo: píldora compacta como las cajas F1… de Wand.
+                        let hk_txt = if active_capture.as_ref().map(|(gid, mid)| gid == game_id && mid == &m.id).unwrap_or(false) {
                             crox_core::i18n::tr(lang, "Pulsa tecla…", "Press key…").to_string()
                         } else {
                             m.hotkey.clone()
                         };
+                        let is_capturing = hk_txt.starts_with("Pulsa") || hk_txt.starts_with("Press");
+                        let hk_w = if m.hotkey.chars().count() <= 2 && !is_capturing { 36.0 } else { 70.0 };
+                        let hotkey_rect = Rect::from_center_size(pos2(right - 264.0, cy), vec2(hk_w, 26.0));
+                        let hk_resp = le.interact(hotkey_rect, le.id().with(("gd_hk", m.id.clone(), cat_key.clone())), Sense::click());
+                        lp.rect_filled(hotkey_rect, 8.0, if is_capturing { rgba(30, 66, 72, 235) } else if hk_resp.hovered() { rgba(86, 90, 100, 225) } else { rgba(52, 56, 65, 215) });
+                        lp.rect_stroke(hotkey_rect, 8.0, Stroke::new(1.0_f32, if is_capturing { CYAN } else { rgba(255, 255, 255, 18) }), StrokeKind::Inside);
                         let hk_font = fid(10.6, FONT_BOLD);
-                        let hk_galley = truncated_galley(&lp, &hk_txt, hk_font, WHITE, 74.0);
+                        let hk_galley = truncated_galley(&lp, &hk_txt, hk_font, WHITE, hk_w - 6.0);
                         lp.galley(pos2(hotkey_rect.center().x - hk_galley.size().x * 0.5, hotkey_rect.center().y - hk_galley.size().y * 0.5), hk_galley, WHITE);
-                        if hk_resp.clicked() {
-                            actions.push(ModAction::Capture(m.id.clone()));
-                        }
-                        y += 36.0;
+                        if hk_resp.clicked() { actions.push(ModAction::Capture(m.id.clone())); }
+                        y += 44.0;
                     }
                 }
-                y += 8.08;
+                y += 18.0;
             }
             le.memory_mut(|m| m.data.insert_temp(collapsed_key, collapsed));
 
-            // ───────────────────────── Right column ─────────────────────────
+            // ───────────────────────── Columna derecha: guía / ayuda (geometría de Wand) ─────────────────────────
             let re = ui.new_child(
                 UiBuilder::new()
                     .max_rect(right_rect)
                     .layout(egui::Layout::top_down(egui::Align::Min)),
             );
             let rp = re.painter().clone();
-            let map_rect = Rect::from_min_size(right_rect.min, vec2(right_w, 112.0));
-            let map_resp = re.interact(map_rect, re.id().with("gd_minimap"), Sense::click());
-            rp.rect_filled(map_rect, 12.0, Color32::from_rgb(7, 9, 13));
-            let clipped = rp.with_clip_rect(map_rect.shrink(1.5));
-            let seed: u32 = game.id.bytes().fold(2166136261u32, |a, b| a.wrapping_mul(16777619) ^ b as u32);
-            let cell = 13.0_f32;
-            let cols = (map_rect.width() / cell).ceil() as i32 + 1;
-            let rows = (map_rect.height() / cell).ceil() as i32 + 1;
-            for gy in 0..rows {
-                for gx in 0..cols {
-                    let h = hash2(gx, gy, seed);
-                    let in_left_tower = gx <= 3 && gy >= 2;
-                    let in_right_room = gx >= (cols - 12).max(10) && gy <= 3;
-                    if in_left_tower || in_right_room || h % 7 < 4 {
-                        let shade = (h % 4) as u8;
-                        let (r, g, b) = if in_left_tower || in_right_room {
-                            (26 + shade * 5, 30 + shade * 5, 37 + shade * 6)
-                        } else {
-                            (10 + shade * 3, 13 + shade * 3, 18 + shade * 4)
-                        };
-                        let cr = Rect::from_min_size(
-                            pos2(map_rect.left() + gx as f32 * cell, map_rect.top() + gy as f32 * cell),
-                            vec2(cell - 1.2, cell - 1.2),
-                        );
-                        clipped.rect_filled(cr, 1.5, Color32::from_rgb(r, g, b));
-                        if h % 11 == 0 {
-                            clipped.line_segment([cr.left_top() + vec2(2.0, 1.2), cr.right_top() + vec2(-2.0, 1.2)], Stroke::new(1.0_f32, rgba(120, 140, 160, 55)));
-                        }
-                    }
-                }
+            // Tarjeta superior: cabecera + reproductor/guía + barra de controles.
+            let top_card_h = 217.0;
+            let top_card = Rect::from_min_size(right_rect.min, vec2(right_rect.width(), top_card_h));
+            rp.rect_filled(top_card, 10.0, Color32::from_rgb(31, 32, 36));
+            let guide_title = format!("Guía de Crox · {}", game.title);
+            let gtitle = truncated_galley(&rp, &guide_title, fid(11.2, FONT_BOLD), WHITE, right_rect.width() - 24.0);
+            rp.galley(pos2(right_rect.left() + 12.0, right_rect.top() + 8.0), gtitle, WHITE);
+            let stage = Rect::from_min_max(pos2(right_rect.left() + 5.0, right_rect.top() + 19.0), pos2(right_rect.right() - 1.0, right_rect.top() + 188.0));
+            rp.rect_filled(stage, 2.0, Color32::from_rgb(48, 48, 48));
+            // Anillo central (misma composición visual que la guía de Wand; Crox no incrusta vídeo).
+            let ring_c = pos2(stage.center().x, stage.top() + 88.0);
+            rp.circle_stroke(ring_c, 26.0, Stroke::new(10.0_f32, Color32::from_rgb(126, 126, 128)));
+            let mut prev = ring_c + vec2(26.0 * (-125.0_f32).to_radians().cos(), 26.0 * (-125.0_f32).to_radians().sin());
+            for i in 1..=22 {
+                let ang = (-125.0_f32 + 85.0 * i as f32 / 22.0).to_radians();
+                let q = ring_c + vec2(26.0 * ang.cos(), 26.0 * ang.sin());
+                rp.line_segment([prev, q], Stroke::new(10.0_f32, Color32::from_rgb(236, 236, 238)));
+                prev = q;
             }
-            // corridor line and dim structures
-            clipped.line_segment([pos2(map_rect.left() + 62.0, map_rect.top() + 68.0), pos2(map_rect.left() + 166.0, map_rect.top() + 68.0)], Stroke::new(2.0_f32, rgba(90, 100, 112, 80)));
-            clipped.line_segment([pos2(map_rect.left() + map_rect.width() * 0.67, map_rect.top() + 42.0), pos2(map_rect.left() + map_rect.width() * 0.67, map_rect.top() + 86.0)], Stroke::new(2.0_f32, rgba(90, 100, 112, 70)));
-            // top gradient
-            rp.rect_filled(Rect::from_min_size(map_rect.min, vec2(map_rect.width(), 42.0)), 0.0, rgba(8, 10, 14, 150));
-            draw_pin(&rp, Rect::from_center_size(pos2(map_rect.left() + 19.0, map_rect.top() + 24.0), vec2(16.0, 16.0)), WHITE, true);
-            let map_title = format!("{} {}", crox_core::i18n::tr(lang, "Mapa de", "Map of"), game.title.split(':').next().unwrap_or(&game.title).trim());
-            let mt_galley = truncated_galley(&rp, &map_title, fid(12.8, FONT_BOLD), WHITE, 190.0);
-            rp.galley(pos2(map_rect.left() + 32.0, map_rect.top() + 15.0), mt_galley, WHITE);
-            draw_chevron(&rp, pos2(map_rect.left() + 240.0, map_rect.top() + 24.0), true, rgba(255, 255, 255, 210), 4.2);
-            // expand corners
-            for (cx, cy, dx, dy) in [
-                (map_rect.right() - 25.0, map_rect.top() + 18.0, 1.0, 1.0),
-                (map_rect.right() - 16.0, map_rect.top() + 18.0, -1.0, 1.0),
-                (map_rect.right() - 25.0, map_rect.top() + 27.0, 1.0, -1.0),
-                (map_rect.right() - 16.0, map_rect.top() + 27.0, -1.0, -1.0),
-            ] {
-                rp.line_segment([pos2(cx, cy), pos2(cx + 4.0 * dx, cy)], Stroke::new(1.5_f32, WHITE));
-                rp.line_segment([pos2(cx, cy), pos2(cx, cy + 4.0 * dy)], Stroke::new(1.5_f32, WHITE));
+            // Barra de controles (decorativa, como la vista de vídeo de Wand).
+            let bar = Rect::from_min_max(pos2(right_rect.left() + 5.0, right_rect.top() + 188.0), pos2(right_rect.right() - 1.0, right_rect.top() + top_card_h));
+            rp.rect_filled(bar, 2.0, Color32::from_rgb(35, 35, 35));
+            let bcy = bar.center().y;
+            draw_play(&rp, pos2(bar.left() + 19.0, bcy), WHITE, 10.0);
+            // muted speaker glyph
+            let mx = bar.left() + 45.0;
+            rp.add(Shape::convex_polygon(vec![pos2(mx - 6.0, bcy - 3.0), pos2(mx - 2.0, bcy - 3.0), pos2(mx + 2.0, bcy - 6.0), pos2(mx + 2.0, bcy + 6.0), pos2(mx - 2.0, bcy + 3.0), pos2(mx - 6.0, bcy + 3.0)], WHITE, Stroke::NONE));
+            rp.line_segment([pos2(mx + 4.0, bcy - 4.0), pos2(mx + 8.0, bcy + 4.0)], Stroke::new(1.4_f32, WHITE));
+            rp.line_segment([pos2(mx + 8.0, bcy - 4.0), pos2(mx + 4.0, bcy + 4.0)], Stroke::new(1.4_f32, WHITE));
+            let track_x = bar.left() + 64.0;
+            let track_w = 62.0_f32.min(bar.width() * 0.22);
+            rp.line_segment([pos2(track_x, bcy), pos2(track_x + track_w, bcy)], Stroke::new(2.0_f32, rgba(255, 255, 255, 40)));
+            let played = track_w * 0.26;
+            rp.line_segment([pos2(track_x, bcy), pos2(track_x + played, bcy)], Stroke::new(2.0_f32, YELLOW));
+            rp.circle_filled(pos2(track_x + played, bcy), 5.0, WHITE);
+            rp.text(pos2(bar.right() - 104.0, bcy), Align2::LEFT_CENTER, "00:00", fid(11.0, FONT_BOLD), WHITE);
+            let cc = Rect::from_center_size(pos2(bar.right() - 60.0, bcy), vec2(18.0, 12.0));
+            rp.rect_filled(cc, 2.0, WHITE);
+            rp.text(cc.center(), Align2::CENTER_CENTER, "CC", fid(6.8, FONT_EXTRA), INK);
+            let fx = bar.right() - 22.0;
+            for (hx, hy) in [(-5.0_f32, -5.0_f32), (5.0, -5.0), (-5.0, 5.0), (5.0, 5.0)] {
+                let sx = if hx < 0.0 { 1.0 } else { -1.0 };
+                let sy = if hy < 0.0 { 1.0 } else { -1.0 };
+                let c = pos2(fx + hx, bcy + hy);
+                rp.line_segment([c, c + vec2(5.0 * sx, 0.0)], Stroke::new(1.5_f32, WHITE));
+                rp.line_segment([c, c + vec2(0.0, 5.0 * sy)], Stroke::new(1.5_f32, WHITE));
             }
-            // pins from real map
-            let pin_colors = [
-                Color32::from_rgb(255, 114, 206),
-                Color32::from_rgb(255, 226, 100),
-                Color32::from_rgb(210, 130, 255),
-                Color32::from_rgb(112, 230, 255),
-            ];
-            // When a game has no saved pins yet, draw three subtle points of interest so the
-            // minimap keeps Wand's exploratory character instead of appearing empty.
-            let demo_pins: Vec<(String, f32, f32)> = if pins.is_empty() {
-                vec![("Zona de interés".into(), 0.27, 0.51), ("Zona de interés".into(), 0.37, 0.60), ("Zona de interés".into(), 0.45, 0.72)]
-            } else {
-                Vec::new()
-            };
-            let shown_pins: Vec<(String, f32, f32)> = if pins.is_empty() {
-                demo_pins
-            } else {
-                pins.iter().take(5).map(|(l, x, y)| (l.clone(), *x, *y)).collect()
-            };
-            for (i, (label, px, py)) in shown_pins.into_iter().enumerate() {
-                let mx = map_rect.left() + 18.0 + px.clamp(0.0, 1.0) * (map_rect.width() - 50.0);
-                let my = map_rect.top() + 44.0 + py.clamp(0.0, 1.0) * (map_rect.height() - 68.0);
-                rp.circle_filled(pos2(mx, my), 6.0, rgba(0, 0, 0, 90));
-                draw_pin(&rp, Rect::from_center_size(pos2(mx, my), vec2(14.0, 16.0)), pin_colors[i % pin_colors.len()], true);
-                let _ = label;
-            }
-            // little crox wordmark bottom-right
-            let wm = Rect::from_min_size(pos2(map_rect.right() - 60.0, map_rect.bottom() - 21.0), vec2(46.0, 7.5));
-            if let Some(tex) = app.art.logo.as_ref() {
-                rp.image(tex.id(), wm, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), rgba(255, 255, 255, 210));
-            } else {
-                rp.text(wm.center(), Align2::CENTER_CENTER, "CROX", fid(8.0, FONT_EXTRA), WHITE);
-            }
-            if map_resp.hovered() {
-                rp.rect_stroke(map_rect, 12.0, Stroke::new(1.2_f32, rgba(255, 255, 255, 70)), StrokeKind::Inside);
-            }
-            if map_resp.clicked() {
-                app.selected_map_game = game.id.clone();
-                app.game_tab = GameTab::Map;
-            }
-
-            // Lower panel
-            let lower = Rect::from_min_size(pos2(right_rect.left(), right_rect.top() + 112.0 + 16.0), vec2(right_w, right_h - 128.0));
-            rp.rect_filled(lower, 12.0, rgba(18, 20, 25, 196));
-            rp.rect_stroke(lower, 12.0, Stroke::new(1.0_f32, rgba(255, 255, 255, 14)), StrokeKind::Inside);
-            let lx = lower.left() + 16.0;
-            let mut ly = lower.top() + 16.0;
-            rp.text(pos2(lx, ly), Align2::LEFT_TOP, crox_core::i18n::tr(lang, "Resumen de sesión", "Session summary"), fid(14.2, FONT_BOLD), WHITE);
-            ly += 24.0;
-            rp.text(pos2(lx, ly), Align2::LEFT_TOP, crox_core::i18n::tr(lang, "Datos locales de este juego", "Local data for this game"), fid(11.0, FONT_SEMI), rgba(255, 255, 255, 120));
-            ly += 26.0;
-            let stats: [(&str, String); 5] = [
-                (crox_core::i18n::tr(lang, "Tiempo total", "Total time"), format!("{} min", game.total_play_minutes)),
-                (crox_core::i18n::tr(lang, "Mods activos", "Active mods"), format!("{} / {}", active_mods, total_mods)),
-                (crox_core::i18n::tr(lang, "Sesiones", "Sessions"), format!("{}", sessions_count)),
-                (crox_core::i18n::tr(lang, "Momentos guardados", "Saved highlights"), format!("{}", clips_count)),
-                (crox_core::i18n::tr(lang, "Plataforma", "Platform"), game.platform.clone()),
-            ];
-            for (label, value) in stats {
-                let row = Rect::from_min_size(pos2(lx, ly), vec2(lower.width() - 32.0, 30.0));
-                rp.text(pos2(row.left(), row.center().y), Align2::LEFT_CENTER, label, fid(12.0, FONT_SEMI), rgba(255, 255, 255, 165));
-                rp.text(pos2(row.right(), row.center().y), Align2::RIGHT_CENTER, &value, fid(12.0, FONT_BOLD), WHITE);
-                rp.line_segment([pos2(row.left(), row.bottom() - 0.5), pos2(row.right(), row.bottom() - 0.5)], Stroke::new(1.0_f32, rgba(255, 255, 255, 13)));
-                ly += 30.0;
-            }
-            // Session / real memory-engine state line (never claims a connection that is not active).
-            let (st_txt, st_color) = if is_session {
-                if let Some(info) = app.runtime.info() {
-                    (format!("Motor real · PID {} · {} parche(s) activo(s)", info.pid, info.active_mods), rgba(80, 230, 225, 235))
-                } else if app.runtime_attach_blocked {
-                    (crox_core::i18n::tr(lang, "Sesión sin motor: versión sin perfil verificado.", "Session without engine: unverified build.").to_string(), rgba(255, 196, 92, 230))
-                } else {
-                    (crox_core::i18n::tr(lang, "Sesión activa · esperando proceso del juego…", "Session active · waiting for game process…").to_string(), rgba(255, 255, 255, 150))
-                }
-            } else {
-                (crox_core::i18n::tr(lang, "Sin sesión activa. Pulsa Jugar para iniciarla.", "No active session. Press Play to start.").to_string(), rgba(255, 255, 255, 140))
-            };
-            rp.text(pos2(lx, (ly + 8.0).min(lower.bottom() - 84.0)), Align2::LEFT_TOP, st_txt, fid(11.2, FONT_SEMI), st_color);
-            // Bottom PRO banner
-            let banner_h = 56.0;
+            // Panel inferior (contenedor publicitario de Wand) con el pie PRO de Crox.
+            let lower = Rect::from_min_max(pos2(right_rect.left(), right_rect.top() + 238.0), right_rect.max);
+            rp.rect_filled(lower, 0.0, Color32::from_rgb(38, 41, 45));
+            let banner_h = 44.0;
             let banner = Rect::from_min_max(pos2(lower.left(), lower.bottom() - banner_h), lower.max);
-            rp.line_segment([pos2(banner.left() + 14.0, banner.top()), pos2(banner.right() - 14.0, banner.top())], Stroke::new(1.0_f32, rgba(255, 255, 255, 18)));
+            rp.line_segment([pos2(banner.left() + 10.0, banner.top()), pos2(banner.right() - 10.0, banner.top())], Stroke::new(1.0_f32, rgba(255, 255, 255, 14)));
             let promo = crox_core::i18n::tr(lang, "Elimina anuncios con Crox", "Remove ads with Crox");
-            rp.text(pos2(lx, banner.center().y), Align2::LEFT_CENTER, promo, fid(12.2, FONT_BOLD), WHITE);
-            let pw = rp.layout_no_wrap(promo.to_string(), fid(12.2, FONT_BOLD), WHITE).size().x;
-            let pb = Rect::from_min_size(pos2(lx + pw + 7.0, banner.center().y - 7.5), vec2(27.0, 15.0));
+            let pfont = fid(11.8, FONT_BOLD);
+            rp.text(pos2(lower.left() + 12.0, banner.center().y), Align2::LEFT_CENTER, promo, pfont.clone(), WHITE);
+            let pw = rp.layout_no_wrap(promo.to_string(), pfont, WHITE).size().x;
+            let pb = Rect::from_min_size(pos2(lower.left() + 12.0 + pw + 7.0, banner.center().y - 7.5), vec2(27.0, 15.0));
             mesh_rect(&rp, pb, pro_a, pro_a, pro_b, pro_b);
             rp.text(pb.center(), Align2::CENTER_CENTER, "PRO", fid(8.0, FONT_EXTRA), WHITE);
-            let cta = Rect::from_min_size(pos2(banner.right() - 14.0 - 112.0, banner.center().y - 15.0), vec2(112.0, 30.0));
+            let cta = Rect::from_min_size(pos2(banner.right() - 12.0 - 112.0, banner.center().y - 15.0), vec2(112.0, 30.0));
             let cta_resp = re.interact(cta, re.id().with("gd_cta_pro"), Sense::click());
             rp.rect_filled(cta, 15.0, if cta_resp.hovered() { rgba(255, 255, 255, 28) } else { rgba(0, 0, 0, 0) });
             rp.rect_stroke(cta, 15.0, Stroke::new(1.2_f32, rgba(255, 255, 255, 170)), StrokeKind::Inside);
-            rp.text(cta.center(), Align2::CENTER_CENTER, "CAMBIA A PRO →", fid(9.6, FONT_EXTRA), WHITE);
-            if cta_resp.clicked() {
-                app.show_pro_modal = true;
-            }
+            rp.text(cta.center(), Align2::CENTER_CENTER, "CAMBIA A PRO →", fid(9.4, FONT_EXTRA), WHITE);
+            if cta_resp.clicked() { app.show_pro_modal = true; }
 
             // ───────────────────────── Apply collected actions ─────────────────────────
             for action in actions {

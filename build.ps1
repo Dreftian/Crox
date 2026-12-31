@@ -1,7 +1,7 @@
 # Compila Crox en Windows (GNU/MinGW sin Visual Studio) y opcionalmente genera instalador NSIS + ZIP portable
 param([switch]$Release, [switch]$Installer, [switch]$Run)
 $ErrorActionPreference = "Stop"
-$version = "1.7.0"
+$version = "1.8.0"
 $mingwBin = "C:\Users\Dreitz\Desktop\Projects\Reload\Codigo\.tools\mingw\mingw64\bin"
 $makensis = "C:\Users\Dreitz\Desktop\Projects\Reload\Codigo\.tools\nsis\makensis.exe"
 if (Test-Path $mingwBin) { $env:PATH = "$mingwBin;$env:PATH" }
@@ -44,7 +44,12 @@ if ($Installer) {
         "crox-v1.6-pro-hero.png",
         "crox-v1.6-pro-beneficios.png",
         "crox-v1.7-configuracion-general.png",
-        "crox-v1.7-motor-hooks.png"
+        "crox-v1.7-motor-hooks.png",
+"crox-v1.8-biblioteca.png",
+"crox-v1.8-biblioteca-sin-mods.png",
+"crox-v1.8-pulse.png",
+"crox-v1.8-mejores-momentos.png",
+"crox-v1.8-pro-hero.png"
     )
     foreach ($cap in $capturas) {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot "docs\capturas\$cap") -Destination (Join-Path $stage "docs\capturas") -Force

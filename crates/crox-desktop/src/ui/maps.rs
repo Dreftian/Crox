@@ -63,19 +63,23 @@ fn appid(game: &Game) -> u32 {
     game.steam_app_id.unwrap_or(0)
 }
 
+fn is_wand_map_game(game: &Game) -> bool {
+    matches!(appid(game), 3764200 | 2050650 | 2909400 | 2651280 | 1196590 | 2515020 | 1817190 | 1030840)
+}
+
 fn map_names(game: &Game) -> Vec<&'static str> {
     match appid(game) {
-        2050650 => vec!["Village", "Castillo", "Isla", "Separate Ways"],
+        2050650 => vec!["Village", "Castillo", "Isla"],
         3764200 => vec!["Raccoon City — Centro", "Raccoon City — Este", "Hospital San Miguel", "Subterráneo", "Laboratorio", "Estación central"],
         2531310 => vec!["Seattle — Día 1", "Seattle — Día 2", "Jackson"],
         3378960 => vec!["Refugio", "Ruinas de la capital", "Dominio"],
         287290 => vec!["Prisión de la isla", "Centro de detención", "Bosque", "Pesquero"],
         2373990 => vec!["Mazmorra inicial", "Puerta roja", "Gremio"],
         2246340 => vec!["Planicies de Windward", "Bosque Scarlet", "Cañón Oilwell", "Ciudad Kunafa"],
-        2515020 => vec!["Rosaria", "Sanbreque", "Dhalmekia", "Walhoed"],
-        2651280 => vec!["Nueva York — Centro", "Queens", "Brooklyn", "Harlem"],
-        1196590 => vec!["Village", "Castillo Dimitrescu", "Casa Beneviento", "Molino", "Embalse", "Fábrica Heisenberg"],
-        2909400 => vec!["Costa del Sol", "Corel", "Junon", "Cosmo Canyon", "Nibel"],
+        2515020 => vec!["Rosaria", "Sanbreque", "Dhalmekia"],
+        2651280 => vec!["Nueva York — Centro", "Queens", "Brooklyn"],
+        1196590 => vec!["Village", "Castillo Dimitrescu", "Casa Beneviento"],
+        2909400 => vec!["Costa del Corel", "Junon", "Nibel"],
         1030840 => vec!["Lost Heaven — Little Italy", "Chinatown", "Works Quarter"],
         1817190 => vec!["Nueva York — Harlem", "Financial District", "Brooklyn Visions"],
         _ => vec!["Mapa principal", "Zona secundaria", "Área secreta"],
@@ -175,6 +179,16 @@ impl CfgGame for String {
     }
 }
 
+fn map_view_toggle(ui: &mut Ui, p: &ThemePalette, active: bool, grid: bool) -> bool {
+    let (r, resp) = ui.allocate_exact_size(Vec2::new(36.0, 36.0), Sense::click());
+    let painter = ui.painter();
+    if active { painter.circle_filled(r.center(), 18.0, col(p.surface_hover)); }
+    let c = if active { col(p.text_primary) } else { col(p.text_muted) };
+    if grid { for dx in [-7.0_f32, 1.0] { for dy in [-7.0_f32, 1.0] { painter.rect_filled(Rect::from_min_size(r.center() + Vec2::new(dx, dy), Vec2::new(6.0, 6.0)), 1.5, c); } } }
+    else { for k in -1..=1 { let y = r.center().y + k as f32 * 6.0; painter.rect_filled(Rect::from_min_size(Pos2::new(r.center().x - 8.0, y - 1.3), Vec2::new(16.0, 2.6)), 1.0, c); } }
+    resp.on_hover_cursor(CursorIcon::PointingHand).clicked()
+}
+
 fn render_gallery(app: &mut CroxApp, ui: &mut Ui) {
     let p = app.palette();
     let lang = app.lang();
@@ -184,9 +198,9 @@ fn render_gallery(app: &mut CroxApp, ui: &mut Ui) {
     ui.horizontal(|ui| {
         ui.label(RichText::new("Mapas").font(fid(28.0, FONT_BOLD)).color(col(p.text_primary)));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            let grid_active = !app.map_gallery_list;
-            if chip(ui, &p, "▦", grid_active) { app.map_gallery_list = false; }
-            if chip(ui, &p, "☰", app.map_gallery_list) { app.map_gallery_list = true; }
+            if map_view_toggle(ui, &p, app.map_gallery_list, false) { app.map_gallery_list = true; }
+            ui.add_space(2.0);
+            if map_view_toggle(ui, &p, !app.map_gallery_list, true) { app.map_gallery_list = false; }
         });
     });
     ui.add_space(10.0);
@@ -211,7 +225,9 @@ fn render_gallery(app: &mut CroxApp, ui: &mut Ui) {
         for (i, label) in [
             tr(lang, "Todos", "All"), tr(lang, "Favoritos", "Favorites"), tr(lang, "Teletransportación", "Teleport"), tr(lang, "Posición en vivo", "Live position"),
         ].iter().enumerate() {
-            if chip(ui, &p, &format!("{}  {}", ["▦", "★", "⚡", "◉"][i], label), app.map_gallery_filter == i as u8) && !search_changed {
+            let prefixes = ["", "★ ", "⚡ ", ""];
+            let text = format!("{}{}", prefixes[i], label);
+            if chip(ui, &p, &text, app.map_gallery_filter == i as u8) && !search_changed {
                 app.map_gallery_filter = i as u8;
             }
         }
@@ -226,7 +242,8 @@ fn render_gallery(app: &mut CroxApp, ui: &mut Ui) {
     // Colección filtrada.
     let q = app.map_gallery_search.trim().to_lowercase();
     let filter = app.map_gallery_filter;
-    let mut games: Vec<Game> = app.state.games.iter().filter(|g| g.features.map).cloned().collect();
+    let mut games: Vec<Game> = app.state.games.iter().filter(|g| g.features.map && is_wand_map_game(g)).cloned().collect();
+    let extras: Vec<Game> = if q.is_empty() && filter == 0 { app.state.games.iter().filter(|g| g.features.map && !is_wand_map_game(g)).cloned().collect() } else { Vec::new() };
     let running_procs = app.processes.clone();
     games.retain(|g| {
         let text_ok = q.is_empty() || g.title.to_lowercase().contains(&q) || g.genre.to_lowercase().contains(&q);
@@ -241,7 +258,7 @@ fn render_gallery(app: &mut CroxApp, ui: &mut Ui) {
     match app.map_gallery_sort {
         1 => games.sort_by(|a, b| b.total_play_minutes.cmp(&a.total_play_minutes).then_with(|| a.title.cmp(&b.title))),
         2 => games.sort_by(|a, b| a.title.to_lowercase().cmp(&b.title.to_lowercase())),
-        _ => {}
+        _ => { let wanted = [3764200u32, 2050650, 2909400, 2651280, 1196590, 2515020, 1817190, 1030840]; games.sort_by_key(|g| wanted.iter().position(|x| Some(*x) == g.steam_app_id).unwrap_or(99)); }
     }
     let label = if filter == 1 { tr(lang, "Favoritos", "Favorites") } else { tr(lang, "Mis juegos", "My games") };
     ui.horizontal(|ui| {
@@ -294,7 +311,7 @@ fn render_gallery(app: &mut CroxApp, ui: &mut Ui) {
                     let gi = idx + j;
                     if gi >= games.len() { break; }
                     let g = &games[gi];
-                    let (rect, resp) = ui.allocate_exact_size(Vec2::new(card_w, 158.0), Sense::click());
+                    let (rect, resp) = ui.allocate_exact_size(Vec2::new(card_w, 216.0), Sense::click());
                     let painter = ui.painter_at(rect);
                     let hovered = resp.hovered();
                     let aid = appid(g);
@@ -307,8 +324,8 @@ fn render_gallery(app: &mut CroxApp, ui: &mut Ui) {
                     // Degradado inferior para legibilidad.
                     for k in 0..16 {
                         let t = k as f32 / 15.0;
-                        let y0 = rect.bottom() - 78.0 + 78.0 * t;
-                        painter.rect_filled(Rect::from_min_max(Pos2::new(rect.left(), y0), Pos2::new(rect.right(), rect.bottom())), 0.0, Color32::from_rgba_unmultiplied(6, 9, 14, (t * 190.0) as u8));
+                        let y0 = rect.bottom() - 118.0 + 118.0 * t;
+                        painter.rect_filled(Rect::from_min_max(Pos2::new(rect.left(), y0), Pos2::new(rect.right(), rect.bottom())), 0.0, Color32::from_rgba_unmultiplied(6, 9, 14, (t * 210.0) as u8));
                     }
                     painter.rect_stroke(rect, 14.0, Stroke::new(if hovered { 1.8_f32 } else { 1.0_f32 }, if hovered { col(p.accent) } else { Color32::from_white_alpha(38) }), egui::StrokeKind::Inside);
                     // Badge "N MAPAS"
@@ -320,11 +337,10 @@ fn render_gallery(app: &mut CroxApp, ui: &mut Ui) {
                     painter.text(brect.center(), Align2::CENTER_CENTER, badge_text, fid(10.2, FONT_BOLD), Color32::from_rgb(16, 20, 26));
                     // Cover + título
                     let cover = g.steam_app_id.and_then(|a| app.art.cover(a)).or_else(|| g.steam_app_id.and_then(|a| app.art.icon(a)));
-                    paint_cover(ui, cover, Rect::from_min_size(Pos2::new(rect.left() + 14.0, rect.bottom() - 68.0), Vec2::new(34.0, 50.0)), 5.0);
-                    painter.text(Pos2::new(rect.left() + 58.0, rect.bottom() - 42.0), Align2::LEFT_CENTER, &g.title, fid(17.0, FONT_BOLD), Color32::WHITE);
-                    let sub = if g.features.teleport { tr(lang, "Teletransportación y seguimiento", "Teleport & tracking") } else { tr(lang, "Explorador cartográfico", "Map explorer") };
-                    painter.text(Pos2::new(rect.left() + 58.0, rect.bottom() - 22.0), Align2::LEFT_CENTER, sub, fid(10.8, FONT_SEMI), Color32::from_rgb(196, 206, 224));
-                    let star_c = Pos2::new(rect.right() - 28.0, rect.bottom() - 26.0);
+                    let _ = lang;
+                    paint_cover(ui, cover, Rect::from_min_size(Pos2::new(rect.left() + 14.0, rect.bottom() - 66.0), Vec2::new(34.0, 50.0)), 5.0);
+                    painter.text(Pos2::new(rect.left() + 58.0, rect.bottom() - 37.0), Align2::LEFT_CENTER, &g.title, fid(17.0, FONT_BOLD), Color32::WHITE);
+                    let star_c = Pos2::new(rect.right() - 28.0, rect.bottom() - 28.0);
                     if star_button(ui, star_c, g.favorite, col(p.accent)) {
                         fav_toggle = Some((g.id.clone(), !g.favorite));
                     } else if resp.clicked() {
@@ -338,6 +354,43 @@ fn render_gallery(app: &mut CroxApp, ui: &mut Ui) {
         }
     }
     let _ = search_changed;
+    let mut extra_open: Option<String> = None;
+    if !extras.is_empty() {
+        ui.add_space(6.0);
+        ui.label(RichText::new(format!("{}  {}", tr(lang, "Todos", "All"), app.state.games.iter().filter(|g| g.features.map).count())).font(fid(16.0, FONT_BOLD)).color(col(p.text_primary)));
+        ui.add_space(8.0);
+        let mut idx = 0usize;
+        while idx < extras.len() {
+            ui.horizontal_top(|ui| {
+                for j in 0..cols {
+                    let gi = idx + j;
+                    if gi >= extras.len() { break; }
+                    let g = &extras[gi];
+                    let (rect, resp) = ui.allocate_exact_size(Vec2::new(card_w, 216.0), Sense::click());
+                    let painter = ui.painter_at(rect);
+                    let aid = appid(g);
+                    let tex = app.art.map_bg(aid);
+                    if let Some(tid) = tex { egui::Image::new(egui::load::SizedTexture::new(tid, rect.size())).fit_to_exact_size(rect.size()).corner_radius(CornerRadius::same(14)).paint_at(ui, rect); } else { painter.rect_filled(rect, 14.0, Color32::from_rgb(20, 28, 40)); }
+                    for k in 0..16 { let t = k as f32 / 15.0; let y0 = rect.bottom() - 118.0 + 118.0 * t; painter.rect_filled(Rect::from_min_max(Pos2::new(rect.left(), y0), Pos2::new(rect.right(), rect.bottom())), 0.0, Color32::from_rgba_unmultiplied(6, 9, 14, (t * 210.0) as u8)); }
+                    painter.rect_stroke(rect, 14.0, Stroke::new(1.0_f32, Color32::from_white_alpha(38)), egui::StrokeKind::Inside);
+                    let badge_text = format!("{} MAPAS", map_names(g).len());
+                    let bw = 54.0 + badge_text.len() as f32 * 1.4;
+                    let brect = Rect::from_min_size(rect.min + Vec2::new(14.0, 14.0), Vec2::new(bw, 24.0));
+                    painter.rect_filled(brect, 6.0, Color32::from_rgb(236, 241, 248));
+                    painter.text(brect.center(), Align2::CENTER_CENTER, badge_text, fid(10.2, FONT_BOLD), Color32::from_rgb(16, 20, 26));
+                    let cover = g.steam_app_id.and_then(|a| app.art.cover(a)).or_else(|| g.steam_app_id.and_then(|a| app.art.icon(a)));
+                    paint_cover(ui, cover, Rect::from_min_size(Pos2::new(rect.left() + 14.0, rect.bottom() - 66.0), Vec2::new(34.0, 50.0)), 5.0);
+                    painter.text(Pos2::new(rect.left() + 58.0, rect.bottom() - 37.0), Align2::LEFT_CENTER, &g.title, fid(17.0, FONT_BOLD), Color32::WHITE);
+                    let star_c = Pos2::new(rect.right() - 28.0, rect.bottom() - 28.0);
+                    if star_button(ui, star_c, g.favorite, col(p.accent)) { fav_toggle = Some((g.id.clone(), !g.favorite)); } else if resp.clicked() { extra_open = Some(g.id.clone()); }
+                    if j + 1 < cols && gi + 1 < extras.len() { ui.add_space(gap); }
+                }
+            });
+            ui.add_space(gap);
+            idx += cols;
+        }
+    }
+    if let Some(id) = extra_open { open_game = Some(id); }
 
     if let Some(id) = open_game {
         app.selected_map_game = id;

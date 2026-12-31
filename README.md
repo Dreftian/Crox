@@ -1,17 +1,17 @@
-# Crox 1.7.0
+# Crox 1.8.0
 
 **Tus juegos. Tus mods. Sin límites.**  
 Aplicación de escritorio nativa para Windows escrita en **Rust** (egui/eframe), con una landing web en **React + JSX** y una página **Crox Pro** original. Inspirada en la experiencia de usuario de Wand 12.82.0, sin Electron ni dependencias de su backend.
 
-[![Release](https://img.shields.io/badge/release-v1.7.0-39d8d9)](https://github.com/Dreftian/Crox/releases/tag/v1.7.0)
+[![Release](https://img.shields.io/badge/release-v1.8.0-39d8d9)](https://github.com/Dreftian/Crox/releases/tag/v1.8.0)
 [![Rust](https://img.shields.io/badge/Rust-1.85%2B%20%7C%20Windows%20x64-ea5b1c)](https://github.com/Dreftian/Crox)
 [![Tests](https://img.shields.io/badge/tests-30%20passing-34d399)](https://github.com/Dreftian/Crox/actions)
 [![License](https://img.shields.io/badge/license-MIT-7c5cff)](LICENSE)
 
 - **Repositorio:** https://github.com/Dreftian/Crox
 - **Landing (GitHub Pages):** https://dreftian.github.io/Crox/
-- **Instalador:** [Crox-Setup-1.7.0.exe](https://github.com/Dreftian/Crox/releases/download/v1.7.0/Crox-Setup-1.7.0.exe) — tamaños y SHA-256 exactos en la página de la release
-- **ZIP portable:** [Crox-1.7.0-portable-win64.zip](https://github.com/Dreftian/Crox/releases/download/v1.7.0/Crox-1.7.0-portable-win64.zip)
+- **Instalador:** [Crox-Setup-1.8.0.exe](https://github.com/Dreftian/Crox/releases/download/v1.7.0/Crox-Setup-1.8.0.exe) — tamaños y SHA-256 exactos en la página de la release
+- **ZIP portable:** [Crox-1.8.0-portable-win64.zip](https://github.com/Dreftian/Crox/releases/download/v1.7.0/Crox-1.8.0-portable-win64.zip)
 
 > ### Estado real del motor en Crox 1.7.0 (leer primero)
 > Crox 1.7 añade a su motor nativo en Rust **hooks inline x86 propios** y un **intérprete Lua 5.4 embebido**. En **Resident Evil Revelations 2 (Steam v5.00, x86)** hay **7 de 8 controles habilitados**:
@@ -20,6 +20,30 @@ Aplicación de escritorio nativa para Windows escrita en **Rust** (egui/eframe),
 > - **Sigue bloqueado (1):** Mega XP (no hay parche verificado). **Los otros 12 juegos con trainer (392 controles) siguen siendo solo metadatos**: no tienen perfil de memoria y la UI rechaza activarlos.
 >
 > Crox **no usa DLL empaquetadas de Wand/WeMod, no elude autenticación ni pagos y no inyecta una DLL en el juego**. Crox Pro es una demostración local sin cobros. Los scripts Lua se ejecutan desde la CLI/ejemplos; todavía no hay editor dentro de la app ni límite de instrucciones.
+
+---
+
+## Novedades de Crox 1.8.0 — paridad visual con Wand 12.82.0
+
+- **Crox Pro / «Hazte Pro» rediseñado:** página a pantalla completa con campo de estrellas, caballero/águila a la izquierda y astronauta a la derecha, logotipo CROX PRO, titular de tres líneas, CTA blanca con halo suave, 9 tarjetas de funciones en cuadrícula centrada de 962 px (302×382 px por tarjeta, separación 28/31 px), CTA fija inferior al desplazar, tarjetas de plan Básico/Pro (USD 7.99/mes o 69.99/año de referencia, activación local de demostración), banda de opiniones y tabla comparativa. Se usan los recursos gráficos de la instalación local de Wand para las viñetas estáticas y las tarjetas de «Features»; la marca visible de la app sigue siendo CROX.
+- **Biblioteca como Wand:** título «Mis juegos», buscador con botón circular «Ir», filtros Todos/Favoritos, orden Jugado recientemente/A-Z, vista de cuadrícula o lista, y dos secciones separadas: **«Listo para jugar 13»** (solo juegos con mods reales) y **«Iniciar sin mods 2»** (**Aniimo** y **Dota 2**, sin controles ni plantillas ficticias). Esos dos juegos se inician sin inyectar nada; el detalle ya no inventa mods. Portadas oficiales de Steam y pieza gráfica propia para Aniimo.
+- **Pulse:** hero morado con cohete de cristal, pestañas moradas, podio 1/2/3 con arte de juego y botón «» Boost», filas 4–6 con botón circular «»», riel de recompensas diarias/racha/invitación. Los votos y la recompensa diaria siguen siendo locales y persistentes.
+- **Mejores momentos:** fila «Popular en la comunidad» con miniaturas 318×158, avatar y etiqueta #Game event; «Tus mejores momentos» con buscador tipo píldora e interruptores circulares; panel «Features» con las cuatro viñetas originales; barra de filtros compacta; «Ver ficha», favoritos, agrupación, búsqueda, respaldo JSON y archivos reales de la carpeta de capturas se conservan.
+- **Mapas:** galería con solo los **8 juegos con mapas** de Wand (Mis juegos 8), tarjetas de 216 px con portada, título y estrella; orden Populares por defecto; sección «Todos» con el resto de mapas propios; explorador con panel de 304 px, progreso, filtros, checklist, zoom, arrastre y pines.
+- **Análisis REA del instalador de Wand:** documentado en [docs/REA_WAND_SETUP.md](docs/REA_WAND_SETUP.md). `Wand-Setup.exe` es un stub .NET/WinForms de descarga; el ASAR de Wand 12.82.0 se extrajo con REA para auditar recursos y textos. Sin Ghidra/JDK en esta máquina, no se descompiló el motor nativo.
+- **Motor real sin cambios en 1.8:** siguen verificados **3 mods por escritura de memoria** y **4 hooks x86 con instalación/rollback** en RE Revelations 2; Mega XP y los otros 12 juegos siguen bloqueados honestamente. Crox no copia DLL ni trainers de WeMod.
+
+### Capturas Crox 1.8
+
+| Crox Pro (cabecera) | Crox Pro (tarjetas) |
+|---|---|
+| ![Pro](docs/capturas/crox-v1.8-pro-hero.png) | ![Tarjetas Pro](docs/capturas/crox-v1.8-pro-tarjetas.png) |
+| Biblioteca | Biblioteca: Iniciar sin mods |
+| ![Biblioteca](docs/capturas/crox-v1.8-biblioteca.png) | ![Sin mods](docs/capturas/crox-v1.8-biblioteca-sin-mods.png) |
+| Pulse | Mejores momentos |
+| ![Pulse](docs/capturas/crox-v1.8-pulse.png) | ![Momentos](docs/capturas/crox-v1.8-mejores-momentos.png) |
+| Mapas |
+| ![Mapas](docs/capturas/crox-v1.8-mapas.png) |
 
 ---
 

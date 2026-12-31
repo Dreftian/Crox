@@ -4,7 +4,7 @@ use crox_core::theme::ThemePalette;
 use egui::{Align2, Color32, CornerRadius, FontId, Layout, Pos2, Rect, RichText, Sense, Stroke, StrokeKind, Vec2};
 
 use crate::app::CroxApp;
-use crate::ui::{card, col, fid, FONT_BLACK, FONT_BOLD, FONT_SEMI, FONT_UI};
+use crate::ui::{card, col, fid, FONT_BOLD, FONT_SEMI, FONT_UI};
 
 fn ellipsize(s: &str, max_chars: usize) -> String {
     if s.chars().count() <= max_chars { s.to_string() } else { format!("{}…", s.chars().take(max_chars.saturating_sub(1)).collect::<String>()) }
@@ -43,7 +43,7 @@ fn draw_rocket(ui: &egui::Ui, center: Pos2, scale: f32) {
 }
 
 fn draw_boost_button(ui: &mut egui::Ui, rect: Rect, voted: bool, compact: bool) -> bool {
-    let label = if voted { tr(Language::Es, "Votado ✓", "Voted ✓") } else { "⚡ Boost" };
+    let label = if voted { tr(Language::Es, "Votado ✓", "Voted ✓") } else { "» Boost" };
     let btn = egui::Button::new(RichText::new(label).font(fid(if compact { 10.8 } else { 12.0 }, FONT_BOLD)).color(if voted { Color32::from_rgb(210, 214, 230) } else { Color32::from_rgb(24, 16, 42) }))
         .fill(if voted { Color32::from_rgba_unmultiplied(255, 255, 255, 22) } else { Color32::from_rgb(245, 242, 255) })
         .stroke(Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(255, 255, 255, if voted { 28 } else { 80 })))
@@ -56,7 +56,7 @@ fn draw_featured(ui: &mut egui::Ui, app: &CroxApp, _p: &ThemePalette, lang: Lang
     let voted = app.pulse_voted.contains(&item.id);
     let (r, _) = ui.allocate_exact_size(Vec2::new(w, h), Sense::hover());
     let painter = ui.painter().clone();
-    let rad = if rank == 1 { 16.0 } else { 14.0 };
+    let rad = if rank == 1 { 14.0 } else { 12.0 };
     if let Some(tid) = app.art.pulse_bg(idx) {
         egui::Image::new(egui::load::SizedTexture::new(tid, r.size())).fit_to_exact_size(r.size()).corner_radius(CornerRadius::same(rad as u8)).paint_at(ui, r);
     } else {
@@ -68,9 +68,9 @@ fn draw_featured(ui: &mut egui::Ui, app: &CroxApp, _p: &ThemePalette, lang: Lang
         }
     }
     // readability overlays
-    let veil = if rank == 1 { 138 } else { 104 };
+    let veil = if rank == 1 { 14 } else { 8 };
     painter.rect_filled(r, rad, Color32::from_rgba_unmultiplied(12, 8, 26, veil));
-    painter.rect_filled(Rect::from_min_max(Pos2::new(r.left(), r.bottom() - h * 0.52), r.max), rad, Color32::from_rgba_unmultiplied(10, 7, 22, if rank == 1 { 190 } else { 160 }));
+    painter.rect_filled(Rect::from_min_max(Pos2::new(r.left(), r.bottom() - h * 0.62), r.max), rad, Color32::from_rgba_unmultiplied(10, 7, 22, if rank == 1 { 188 } else { 172 }));
     painter.rect_stroke(r, rad, Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(255, 255, 255, 38)), StrokeKind::Inside);
     let rank_size = if rank == 1 { 38.0 } else { 28.0 };
     let rank_pos = r.left_top() + Vec2::new(16.0, if rank == 1 { 8.0 } else { 10.0 });
@@ -112,10 +112,15 @@ fn draw_queue_row(ui: &mut egui::Ui, app: &CroxApp, p: &ThemePalette, lang: Lang
     painter.text(Pos2::new(r.left() + 126.0, r.top() + 43.0), Align2::LEFT_CENTER, format!("{}  ·  {}  ·  {}", item.platform, kind, item.creator), FontId::proportional(10.6), col(p.text_muted));
     let boost_label = format!("⚡ {} Boost", format_count(item.boosts));
     let chip_w = (boost_label.chars().count() as f32 * 6.2 + 20.0).min(150.0);
-    let chip = Rect::from_min_size(Pos2::new(r.right() - 120.0 - chip_w - 12.0, r.center().y - 13.0), Vec2::new(chip_w, 26.0));
+    let chip = Rect::from_min_size(Pos2::new(r.right() - 78.0 - chip_w - 12.0, r.center().y - 13.0), Vec2::new(chip_w, 26.0));
     painter.rect_filled(chip, 13.0, col(p.surface_alt));
     painter.text(chip.center(), Align2::CENTER_CENTER, boost_label, FontId::proportional(11.0), col(p.text_primary));
-    draw_boost_button(ui, Rect::from_min_size(Pos2::new(r.right() - 118.0, r.center().y - 15.0), Vec2::new(106.0, 30.0)), voted, false)
+    let br = Rect::from_center_size(Pos2::new(r.right() - 34.0, r.center().y), Vec2::new(34.0, 34.0));
+    let bresp = ui.allocate_rect(br, Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
+    painter.circle_filled(br.center(), 17.0, col(p.surface_alt));
+    painter.circle_stroke(br.center(), 17.0, Stroke::new(1.0_f32, col(p.border)));
+    painter.text(br.center(), Align2::CENTER_CENTER, if voted { "✓" } else { "»" }, FontId::proportional(18.0), col(p.text_primary));
+    bresp.clicked() && !voted
 }
 
 fn side_panel(ui: &mut egui::Ui, fill: Color32, stroke: Color32, width: f32, add: impl FnOnce(&mut egui::Ui)) {
@@ -141,7 +146,7 @@ pub fn render(app: &mut CroxApp, ui: &mut egui::Ui) {
     let steps = 28;
     for s in 0..steps {
         let t = s as f32 / (steps - 1) as f32;
-        let c = Color32::from_rgb((30.0 + 58.0 * t) as u8, (16.0 + 20.0 * t) as u8, (60.0 + 96.0 * t) as u8);
+        let c = Color32::from_rgb((34.0 + 122.0 * t.powi(2)) as u8, (13.0 + 22.0 * t) as u8, (48.0 + 147.0 * t.powi(2)) as u8);
         painter.rect_filled(Rect::from_min_max(Pos2::new(hr.left() + avail * s as f32 / steps as f32, hr.top()), Pos2::new(hr.left() + avail * (s + 1) as f32 / steps as f32 + 1.0, hr.bottom())), 0.0, c);
     }
     // decorative stars and planet arcs
@@ -156,7 +161,14 @@ pub fn render(app: &mut CroxApp, ui: &mut egui::Ui) {
     }
     painter.circle_stroke(hr.right_top() + Vec2::new(-86.0, 28.0), 108.0, Stroke::new(1.5_f32, Color32::from_rgba_unmultiplied(230, 190, 255, 45)));
     painter.circle_filled(hr.right_top() + Vec2::new(-80.0, 30.0), 74.0, Color32::from_rgba_unmultiplied(170, 110, 255, 26));
-    if avail >= 620.0 { draw_rocket(ui, hr.right_top() + Vec2::new(-84.0, 70.0), 0.82); }
+    if avail >= 620.0 {
+        if let Some(tid) = app.art.wand_rocket.as_ref().map(|t| t.id()) {
+            let rr = Rect::from_min_size(hr.right_top() + Vec2::new(-192.0, 4.0), Vec2::new(186.0, 186.0));
+            painter.image(tid, rr, Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), Color32::WHITE);
+        } else {
+            draw_rocket(ui, hr.right_top() + Vec2::new(-84.0, 70.0), 0.82);
+        }
+    }
     // rounded corners mask
     painter.rect_stroke(hr, 18.0, Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(255, 255, 255, 30)), StrokeKind::Inside);
 
@@ -165,17 +177,14 @@ pub fn render(app: &mut CroxApp, ui: &mut egui::Ui) {
     hero_ui.set_width(if avail >= 760.0 { (inner_w - 180.0).min(700.0) } else { inner_w });
     {
         let ui = &mut hero_ui;
-        ui.horizontal(|ui| {
-            ui.label(RichText::new("▶").font(fid(17.0, FONT_BLACK)).color(Color32::WHITE));
-            ui.label(RichText::new("Pulse").font(fid(29.0, FONT_BOLD)).color(Color32::WHITE));
-        });
+        ui.label(RichText::new("Pulse").font(fid(31.0, FONT_BOLD)).color(Color32::WHITE));
         ui.add_space(4.0);
         ui.add(egui::Label::new(RichText::new(tr(lang, "Usa tus Boosts para ayudar a la comunidad a decidir qué juegos admitiremos próximamente o cánjealos por más tiempo de juego.", "Spend Boosts to help the community decide which games we support next or redeem them for more play time.")).font(fid(12.3, FONT_SEMI)).color(Color32::from_rgb(238, 232, 250))).wrap());
         ui.add_space(12.0);
         ui.horizontal_wrapped(|ui| {
             let tab_btn = |ui: &mut egui::Ui, label: &str, selected: bool| -> bool {
-                let text_color = if selected { Color32::from_rgb(35, 16, 52) } else { Color32::from_rgb(245, 240, 255) };
-                let fill = if selected { Color32::from_rgb(245, 240, 255) } else { Color32::from_rgba_unmultiplied(255, 255, 255, 20) };
+                let text_color = Color32::WHITE;
+                let fill = if selected { Color32::from_rgb(126, 70, 208) } else { Color32::from_rgba_unmultiplied(255, 255, 255, 16) };
                 ui.add(egui::Button::new(RichText::new(label).font(fid(11.8, FONT_SEMI)).color(text_color)).fill(fill).stroke(Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(255, 255, 255, 36))).corner_radius(CornerRadius::same(15)).min_size(Vec2::new(0.0, 29.0))).clicked()
             };
             if tab_btn(ui, &format!("⚡ {}", tr(lang, "Juegos", "Games")), app.pulse_tab == 0) { app.pulse_tab = 0; }

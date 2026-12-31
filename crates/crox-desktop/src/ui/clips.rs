@@ -9,7 +9,6 @@ use crate::app::CroxApp;
 use crate::ui::{accent_button, card, col, fid, FONT_BOLD, FONT_SEMI, FONT_UI};
 
 struct CommunityItem {
-    image: &'static str,
     title_es: &'static str,
     title_en: &'static str,
     game: &'static str,
@@ -17,10 +16,10 @@ struct CommunityItem {
 }
 
 const COMMUNITY: [CommunityItem; 4] = [
-    CommunityItem { image: "RDR2", title_es: "Red Dead Redemption 2 — misión completada", title_en: "Red Dead Redemption 2 — mission complete", game: "Red Dead Redemption 2", tag: "#Game event" },
-    CommunityItem { image: "CRIMSON", title_es: "Crimson Desert — múltiples eliminaciones", title_en: "Crimson Desert — multi elimination", game: "Crimson Desert", tag: "#Game event" },
-    CommunityItem { image: "MH WILDS", title_es: "Monster Hunter Wilds — misión completada", title_en: "Monster Hunter Wilds — quest complete", game: "Monster Hunter Wilds", tag: "#Game event" },
-    CommunityItem { image: "ACE COMBAT", title_es: "ACE COMBAT 7 — derribo perfecto", title_en: "ACE COMBAT 7 — perfect kill", game: "ACE COMBAT 7", tag: "#Game event" },
+    CommunityItem { title_es: "Red Dead Redemption 2 — misión completada", title_en: "Red Dead Redemption 2 — mission complete", game: "Red Dead Redemption 2", tag: "#Game event" },
+    CommunityItem { title_es: "Crimson Desert — múltiples eliminaciones", title_en: "Crimson Desert — multi elimination", game: "Crimson Desert", tag: "#Game event" },
+    CommunityItem { title_es: "Monster Hunter Wilds — misión completada", title_en: "Monster Hunter Wilds — quest complete", game: "Monster Hunter Wilds", tag: "#Game event" },
+    CommunityItem { title_es: "ACE COMBAT 7 — derribo perfecto", title_en: "ACE COMBAT 7 — perfect kill", game: "ACE COMBAT 7", tag: "#Game event" },
 ];
 
 fn ellipsize(s: &str, max_chars: usize) -> String {
@@ -51,10 +50,10 @@ fn appid_for_title(title: &str) -> Option<u32> {
 
 fn draw_play_button(ui: &egui::Ui, center: Pos2, radius: f32, accent: Color32) {
     let p = ui.painter();
-    p.circle_filled(center, radius, Color32::from_black_alpha(155));
-    p.circle_stroke(center, radius, Stroke::new(1.4_f32, Color32::from_white_alpha(110)));
+    p.circle_filled(center, radius, Color32::from_rgba_unmultiplied(235, 236, 240, 224));
+    p.circle_stroke(center, radius, Stroke::new(1.0_f32, Color32::from_white_alpha(130)));
     let tri = vec![center + Vec2::new(-radius * 0.28, -radius * 0.42), center + Vec2::new(-radius * 0.28, radius * 0.42), center + Vec2::new(radius * 0.46, 0.0)];
-    p.add(egui::Shape::convex_polygon(tri, Color32::WHITE, Stroke::NONE));
+    p.add(egui::Shape::convex_polygon(tri, Color32::from_rgb(24, 27, 33), Stroke::NONE));
     let _ = accent;
 }
 
@@ -97,23 +96,28 @@ fn community_preview(app: &mut CroxApp, ctx: &egui::Context, p: &ThemePalette, l
 
 fn draw_community_card(ui: &mut egui::Ui, app: &mut CroxApp, p: &ThemePalette, lang: Language, idx: usize, card_w: f32) {
     let item = &COMMUNITY[idx];
-    let img_h = card_w * 0.56;
+    let img_h = (card_w * 0.497).round();
     ui.allocate_ui_with_layout(Vec2::new(card_w, 0.0), Layout::top_down(egui::Align::Min), |ui| {
         ui.set_width(card_w);
         let (r, resp) = ui.allocate_exact_size(Vec2::new(card_w, img_h), Sense::click());
         if let Some(tid) = app.art.highlight(idx) {
-            egui::Image::new(egui::load::SizedTexture::new(tid, r.size())).fit_to_exact_size(r.size()).corner_radius(CornerRadius::same(14)).paint_at(ui, r);
+            egui::Image::new(egui::load::SizedTexture::new(tid, r.size())).fit_to_exact_size(r.size()).corner_radius(CornerRadius::same(12)).paint_at(ui, r);
         } else {
-            ui.painter().rect_filled(r, 14.0, col(p.surface_alt));
+            ui.painter().rect_filled(r, 12.0, col(p.surface_alt));
         }
-        ui.painter().rect_filled(r, 14.0, Color32::from_rgba_unmultiplied(0, 0, 0, 48));
-        ui.painter().text(r.right_top() + Vec2::new(-10.0, 10.0), Align2::RIGHT_TOP, item.image, FontId::proportional(9.0), Color32::from_white_alpha(195));
-        draw_play_button(ui, r.center(), 24.0, col(p.accent));
+        ui.painter().rect_filled(r, 12.0, Color32::from_rgba_unmultiplied(0, 0, 0, 30));
+        draw_play_button(ui, r.center(), 25.0, col(p.accent));
         if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() { app.clips_community_preview = Some(idx); }
-        ui.add_space(7.0);
-        ui.add(egui::Label::new(RichText::new(tr(lang, item.title_es, item.title_en)).font(fid(13.2, FONT_SEMI)).color(col(p.text_primary))).truncate());
+        ui.add_space(10.0);
+        let title = tr(lang, item.title_es, item.title_en);
+        let (row, _) = ui.allocate_exact_size(Vec2::new(card_w, 20.0), Sense::hover());
+        let av = Pos2::new(row.left() + 10.0, row.center().y);
+        let avcol = [Color32::from_rgb(232, 74, 62), Color32::from_rgb(224, 168, 70), Color32::from_rgb(91, 169, 232), Color32::from_rgb(150, 115, 235)][idx % 4];
+        ui.painter().circle_filled(av, 9.5, avcol);
+        ui.painter().text(av, Align2::CENTER_CENTER, item.game.chars().next().unwrap_or('C').to_string(), FontId::proportional(10.5), Color32::WHITE);
+        ui.painter().text(Pos2::new(row.left() + 25.0, row.center().y), Align2::LEFT_CENTER, ellipsize(title, ((card_w - 28.0) / 6.6) as usize), FontId::proportional(12.8), col(p.text_primary));
         ui.add_space(2.0);
-        ui.label(RichText::new(format!("{} · {}", tr(lang, "Comunidad Crox", "Crox Community"), item.tag)).font(fid(11.0, FONT_UI)).color(col(p.text_muted)));
+        ui.label(RichText::new(item.tag).font(fid(11.2, FONT_SEMI)).color(col(p.text_muted)));
     });
 }
 
@@ -196,109 +200,93 @@ pub fn render(app: &mut CroxApp, ui: &mut egui::Ui) {
     let mut rescan = false;
     let mut backup = false;
 
-    // ---------- Header ----------
+    // ---------- Community rail (Wand 12.82 layout) ----------
     ui.horizontal(|ui| {
-        ui.label(RichText::new(tr(lang, "Mejores momentos", "Highlights")).font(fid(26.0, FONT_BOLD)).color(col(p.text_primary)));
+        ui.label(RichText::new(tr(lang, "Popular en la comunidad", "Popular in the community")).font(fid(15.0, FONT_BOLD)).color(col(p.text_primary)));
         ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
-            if accent_button(ui, &p, tr(lang, "+ Registrar highlight", "+ Log highlight"), Vec2::new(166.0, 34.0)) { register_manual = true; }
-            if ui.add(egui::Button::new(RichText::new(tr(lang, "Abrir carpeta de capturas", "Open captures folder"))).fill(col(p.surface_alt)).corner_radius(CornerRadius::same(10))).clicked() {
+            if accent_button(ui, &p, tr(lang, "+ Registrar highlight", "+ Log highlight"), Vec2::new(146.0, 30.0)) { register_manual = true; }
+            if ui.add(egui::Button::new(RichText::new(tr(lang, "Abrir carpeta", "Open folder")).font(fid(11.0, FONT_SEMI)).color(col(p.text_muted))).fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0_f32, col(p.border))).corner_radius(CornerRadius::same(10)).min_size(Vec2::new(0.0, 28.0))).clicked() {
                 let _ = crox_process::open_folder(&app.state.settings.capture_folder, true);
             }
         });
     });
-    ui.label(RichText::new(tr(lang, "Tus capturas y vídeos, organizados por juego. Popular en la comunidad, funciones de captura y registro local.", "Your captures and videos organized by game. Community favourites, capture features and local log.")).font(fid(12.0, FONT_UI)).color(col(p.text_muted)));
-    ui.add_space(10.0);
-
-    // ---------- Community row ----------
-    ui.horizontal(|ui| {
-        ui.label(RichText::new(tr(lang, "Popular en la comunidad", "Popular in the community")).font(fid(15.0, FONT_BOLD)).color(col(p.text_primary)));
-        ui.add_space(10.0);
-        ui.label(RichText::new(tr(lang, "Vistas previas de ejemplo · sin backend social", "Example previews · no social backend")).font(fid(10.8, FONT_SEMI)).color(col(p.text_muted)));
-    });
-    ui.add_space(8.0);
+    ui.add_space(12.0);
     let avail = ui.available_width();
-    let comm_w = if avail >= 1120.0 { 338.0 } else if avail >= 760.0 { 286.0 } else { (avail - 16.0).max(220.0) };
+    let comm_w = if avail >= 720.0 { 318.0 } else { (avail - 16.0).max(220.0) };
     egui::ScrollArea::horizontal().id_salt("crox_clips_community_scroll").scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden).show(ui, |ui| {
         ui.horizontal_top(|ui| {
             for idx in 0..COMMUNITY.len() {
-                if idx > 0 { ui.add_space(14.0); }
+                if idx > 0 { ui.add_space(18.0); }
                 draw_community_card(ui, app, &p, lang, idx, comm_w);
             }
         });
     });
-    ui.add_space(22.0);
-
-    // ---------- Local header with search and view switch ----------
+    ui.add_space(26.0);
+    ui.label(RichText::new(tr(lang, "Tus mejores momentos", "Your highlights")).font(fid(30.0, FONT_BOLD)).color(col(p.text_primary)));
+    ui.add_space(12.0);
+    // Search pill + Ir button + grid/list switches.
     ui.horizontal(|ui| {
-        ui.label(RichText::new(tr(lang, "Tus mejores momentos", "Your highlights")).font(fid(26.0, FONT_BOLD)).color(col(p.text_primary)));
-    });
-    ui.add_space(8.0);
-    ui.horizontal(|ui| {
-        let search_w = (ui.available_width() - 128.0).clamp(180.0, 420.0);
-        let search_resp = ui.add(egui::TextEdit::singleline(&mut app.clips_search).hint_text(tr(lang, "🔍  Buscar videos, juegos o mods…", "🔍  Search videos, games or mods…")).desired_width(search_w).font(fid(13.0, FONT_UI)).margin(egui::Margin::symmetric(12, 9)));
-        if search_resp.changed() { /* filtrado en vivo más abajo */ }
-        if !app.clips_search.is_empty() && ui.add(egui::Button::new("✕").fill(col(p.surface_alt)).corner_radius(CornerRadius::same(16)).min_size(Vec2::new(30.0, 30.0))).clicked() { app.clips_search.clear(); }
+        let field_w = (ui.available_width() - 176.0).clamp(170.0, 360.0);
+        egui::Frame::new().fill(col(p.surface_alt)).corner_radius(CornerRadius::same(19)).inner_margin(egui::Margin::symmetric(14, 9)).show(ui, |ui| {
+            ui.set_width((field_w - 28.0).max(120.0));
+            ui.horizontal(|ui| {
+                paint_search_icon(ui, col(p.text_muted));
+                ui.add(egui::TextEdit::singleline(&mut app.clips_search).frame(false).hint_text(RichText::new(tr(lang, "Buscar videos", "Search videos")).font(fid(13.0, FONT_UI)).color(col(p.text_muted))).desired_width((field_w - 78.0).max(90.0)).font(fid(13.0, FONT_UI)).text_color(col(p.text_primary)));
+                if !app.clips_search.is_empty() && ui.add(egui::Button::new(RichText::new("×").color(col(p.text_muted))).frame(false)).clicked() { app.clips_search.clear(); }
+            });
+        });
+        ui.add_space(8.0);
+        if ui.add(egui::Button::new(RichText::new(tr(lang, "Ir", "Go")).font(fid(12.5, FONT_SEMI)).color(col(p.text_primary))).fill(col(p.surface_alt)).stroke(Stroke::new(1.0_f32, col(p.border))).corner_radius(CornerRadius::same(19)).min_size(Vec2::new(38.0, 38.0))).clicked() { }
         ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
-            let list_btn = ui.selectable_label(!app.clips_grid_view, "☰");
-            if list_btn.clicked() { app.clips_grid_view = false; }
-            let grid_btn = ui.selectable_label(app.clips_grid_view, "▦");
-            if grid_btn.clicked() { app.clips_grid_view = true; }
+            if icon_toggle_button(ui, &p, !app.clips_grid_view, false) { app.clips_grid_view = false; }
+            ui.add_space(4.0);
+            if icon_toggle_button(ui, &p, app.clips_grid_view, true) { app.clips_grid_view = true; }
         });
     });
-    ui.add_space(12.0);
-
-    // ---------- Features (collapsible, horizontal scroll) ----------
-    egui::Frame::new().fill(col(p.surface)).stroke(Stroke::new(1.0_f32, col(p.border))).corner_radius(CornerRadius::same(16)).inner_margin(egui::Margin::symmetric(16, 12)).show(ui, |ui| {
+    ui.add_space(14.0);
+    // ---------- Features (collapsible horizontal rail with Wand artwork tiles) ----------
+    egui::Frame::new().fill(col(p.surface)).stroke(Stroke::new(1.0_f32, col(p.border))).corner_radius(CornerRadius::same(18)).inner_margin(egui::Margin::symmetric(16, 13)).show(ui, |ui| {
         ui.horizontal(|ui| {
-            ui.label(RichText::new("✦").font(fid(13.0, FONT_BOLD)).color(accent));
-            ui.label(RichText::new(tr(lang, "Funciones de momentos destacados", "Highlight features")).font(fid(13.0, FONT_BOLD)).color(col(p.text_primary)));
+            paint_feature_glyph(ui, col(p.text_primary));
+            ui.add_space(4.0);
+            ui.label(RichText::new("Features").font(fid(12.5, FONT_BOLD)).color(col(p.text_primary)));
             ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.add(egui::Button::new(RichText::new(if app.clips_features_open { "⌃" } else { "⌄" }).size(14.0)).fill(Color32::TRANSPARENT)).clicked() { app.clips_features_open = !app.clips_features_open; }
+                if ui.add(egui::Button::new(RichText::new(if app.clips_features_open { "⌃" } else { "⌄" }).size(15.0)).fill(Color32::TRANSPARENT).stroke(Stroke::NONE)).clicked() { app.clips_features_open = !app.clips_features_open; }
             });
         });
         if app.clips_features_open {
-            ui.add_space(8.0);
+            ui.add_space(10.0);
             egui::ScrollArea::horizontal().id_salt("crox_clips_features_scroll").scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded).show(ui, |ui| {
                 ui.horizontal_top(|ui| {
-                    let cards: [(&str, &str, &str, &str, [Color32; 2]); 4] = [
-                        ("Captura automática", "Automatic capture", "Los mods Tier A crean un momento al activarse en una sesión real.", "Tier A mods create a highlight when activated in a real session.", [Color32::from_rgb(24, 92, 84), Color32::from_rgb(160, 196, 42)]),
-                        ("Guardar highlights", "Save highlights", "Registra momentos manuales con un clic o con tus mods.", "Log manual highlights with one click or with your mods.", [Color32::from_rgb(71, 50, 132), Color32::from_rgb(204, 108, 152)]),
-                        ("Tus momentos, en tu PC", "Your moments, on your device", "El registro y las capturas viven en tu equipo; sin nube ni anuncios.", "Log and captures live on your computer; no cloud or ads.", [Color32::from_rgb(34, 74, 116), Color32::from_rgb(112, 196, 224)]),
-                        ("Copia de seguridad local", "Local backup", "Guarda un respaldo JSON de tu registro o abre la carpeta de capturas.", "Save a JSON backup of your log or open the captures folder.", [Color32::from_rgb(22, 60, 92), Color32::from_rgb(62, 152, 140)]),
-                    ];
-                    for (i, (es_t, en_t, es_d, en_d, cols)) in cards.iter().enumerate() {
-                        if i > 0 { ui.add_space(12.0); }
-                        let w = if avail >= 1100.0 { 286.0 } else { 238.0 };
-                        let h = 132.0;
-                        let (r, _) = ui.allocate_exact_size(Vec2::new(w, h), Sense::hover());
-                        let painter = ui.painter().clone();
-                        let steps = 14;
-                        for s in 0..steps {
-                            let t = s as f32 / (steps - 1) as f32;
-                            let c = Color32::from_rgb((cols[0].r() as f32 * (1.0 - t) + cols[1].r() as f32 * t) as u8, (cols[0].g() as f32 * (1.0 - t) + cols[1].g() as f32 * t) as u8, (cols[0].b() as f32 * (1.0 - t) + cols[1].b() as f32 * t) as u8);
-                            let sr = Rect::from_min_max(Pos2::new(r.left() + w * s as f32 / steps as f32, r.top()), Pos2::new(r.left() + w * (s + 1) as f32 / steps as f32 + 1.0, r.bottom()));
-                            painter.rect_filled(sr, 0.0, c);
+                    for i in 0..4 {
+                        if i > 0 { ui.add_space(17.0); }
+                        let (r, _) = ui.allocate_exact_size(Vec2::new(267.0, 140.0), Sense::hover());
+                        if let Some(tid) = app.art.wand_clip_features.get(i).and_then(|o| o.as_ref()).map(|t| t.id()) {
+                            egui::Image::new(egui::load::SizedTexture::new(tid, r.size())).fit_to_exact_size(r.size()).corner_radius(CornerRadius::same(12)).paint_at(ui, r);
+                        } else {
+                            ui.painter().rect_filled(r, 12.0, col(p.surface_alt));
                         }
-                        painter.rect_stroke(r, 13.0, Stroke::new(1.0_f32, Color32::from_white_alpha(35)), StrokeKind::Inside);
-                        painter.text(r.left_bottom() + Vec2::new(14.0, -15.0), Align2::LEFT_BOTTOM, tr(lang, es_t, en_t), FontId::proportional(14.5), Color32::from_rgb(16, 20, 22));
-                        painter.text(r.left_top() + Vec2::new(14.0, 16.0), Align2::LEFT_TOP, ellipsize(tr(lang, es_d, en_d), 39), FontId::proportional(10.6), Color32::from_rgb(24, 28, 32));
-                        painter.text(r.right_top() + Vec2::new(-12.0, 12.0), Align2::RIGHT_TOP, format!("0{}", i + 1), FontId::proportional(10.0), Color32::from_rgb(24, 32, 36));
                     }
                 });
             });
         }
     });
-    ui.add_space(14.0);
-
-    // ---------- Filter / sort / backup toolbar ----------
+    ui.add_space(12.0);
+    // ---------- Filter / sort / backup toolbar (compact pills like Wand) ----------
     ui.horizontal_wrapped(|ui| {
-        if ui.selectable_label(app.clip_tier_filter.is_none(), tr(lang, "☷ Todos", "☷ All")).clicked() { app.clip_tier_filter = None; }
-        if ui.selectable_label(app.clip_tier_filter == Some('A'), "Tier A").clicked() { app.clip_tier_filter = Some('A'); }
-        if ui.selectable_label(app.clip_tier_filter == Some('B'), "Tier B").clicked() { app.clip_tier_filter = Some('B'); }
-        if ui.selectable_label(app.clips_favorites_only, tr(lang, "★ Favoritos", "★ Favorites")).clicked() { app.clips_favorites_only = !app.clips_favorites_only; }
-        if ui.selectable_label(app.clips_group_by_game, tr(lang, "Agrupar por juego", "Group by game")).clicked() { app.clips_group_by_game = !app.clips_group_by_game; }
-        if ui.selectable_label(app.clips_sort_recent, tr(lang, "Más recientes primero", "Newest first")).clicked() { app.clips_sort_recent = !app.clips_sort_recent; }
-        if ui.add(egui::Button::new(RichText::new(tr(lang, "⇩ Hacer copia de seguridad de clips", "⇩ Back up highlights")).font(fid(11.5, FONT_SEMI)).color(col(p.text_primary))).fill(col(p.surface_alt)).stroke(Stroke::new(1.0_f32, col(p.border))).corner_radius(CornerRadius::same(14)).min_size(Vec2::new(0.0, 28.0))).clicked() { backup = true; }
+        ui.spacing_mut().item_spacing = Vec2::new(8.0, 8.0);
+        let tier_label = match app.clip_tier_filter { None => tr(lang, "Todos", "All"), Some('A') => "Tier A", Some(_) => "Tier B" };
+        if toolbar_pill(ui, &p, tier_label, app.clip_tier_filter.is_some() || true) { app.clip_tier_filter = match app.clip_tier_filter { None => Some('A'), Some('A') => Some('B'), _ => None }; }
+        let fav_label = if app.clips_favorites_only { "★ Favoritos" } else { "☆ Favoritos" };
+        if toolbar_pill(ui, &p, fav_label, app.clips_favorites_only) { app.clips_favorites_only = !app.clips_favorites_only; }
+        ui.add_space(6.0);
+        ui.label(RichText::new(tr(lang, "Agrupar por", "Group by")).font(fid(11.8, FONT_SEMI)).color(col(p.text_muted)));
+        if toolbar_pill(ui, &p, tr(lang, "Juego", "Game"), app.clips_group_by_game) { app.clips_group_by_game = !app.clips_group_by_game; }
+        ui.add_space(6.0);
+        ui.label(RichText::new(tr(lang, "Ordenar por", "Sort by")).font(fid(11.8, FONT_SEMI)).color(col(p.text_muted)));
+        if toolbar_pill(ui, &p, tr(lang, "Más recientes primero", "Newest first"), true) { app.clips_sort_recent = !app.clips_sort_recent; }
+        ui.add_space(6.0);
+        if toolbar_pill(ui, &p, tr(lang, "Hacer copia de seguridad de clips", "Back up highlights"), false) { backup = true; }
     });
     ui.add_space(12.0);
 
@@ -442,6 +430,35 @@ pub fn render(app: &mut CroxApp, ui: &mut egui::Ui) {
         match result { Ok(path) => app.notify(format!("{}: {path}", tr(lang, "Copia de seguridad guardada", "Backup saved")), false), Err(e) => app.notify(format!("{}: {e}", tr(lang, "No se pudo guardar la copia", "Could not save backup")), true) }
     }
     community_preview(app, ui.ctx(), &p, lang);
+}
+
+fn icon_toggle_button(ui: &mut egui::Ui, p: &ThemePalette, active: bool, grid: bool) -> bool {
+    let (r, resp) = ui.allocate_exact_size(Vec2::new(36.0, 36.0), Sense::click());
+    let painter = ui.painter();
+    if active { painter.circle_filled(r.center(), 18.0, col(p.surface_alt)); }
+    let c = if active { col(p.text_primary) } else { col(p.text_muted) };
+    if grid {
+        for dx in [-7.0_f32, 1.0] { for dy in [-7.0_f32, 1.0] { painter.rect_filled(Rect::from_min_size(r.center() + Vec2::new(dx, dy), Vec2::new(6.0, 6.0)), 1.5, c); } }
+    } else {
+        for k in -1..=1 { let y = r.center().y + k as f32 * 6.0; painter.rect_filled(Rect::from_min_size(Pos2::new(r.center().x - 8.0, y - 1.3), Vec2::new(16.0, 2.6)), 1.0, c); }
+    }
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
+}
+fn paint_search_icon(ui: &mut egui::Ui, color: Color32) {
+    let (r, _) = ui.allocate_exact_size(Vec2::new(16.0, 17.0), Sense::hover());
+    let p = ui.painter();
+    p.circle_stroke(r.left_center() + Vec2::new(6.0, 7.0), 5.0, Stroke::new(1.6_f32, color));
+    p.line_segment([r.left_center() + Vec2::new(10.0, 11.0), r.left_center() + Vec2::new(14.5, 15.5)], Stroke::new(1.6_f32, color));
+}
+fn paint_feature_glyph(ui: &mut egui::Ui, color: Color32) {
+    let (r, _) = ui.allocate_exact_size(Vec2::new(14.0, 14.0), Sense::hover());
+    let p = ui.painter();
+    p.rect_stroke(r, 3.0, Stroke::new(1.4_f32, color), StrokeKind::Inside);
+    p.rect_filled(Rect::from_center_size(r.center(), Vec2::new(6.0, 6.0)), 1.5, color);
+}
+
+fn toolbar_pill(ui: &mut egui::Ui, p: &ThemePalette, text: &str, active: bool) -> bool {
+    ui.add(egui::Button::new(RichText::new(text).font(fid(11.6, FONT_SEMI)).color(if active { col(p.text_primary) } else { col(p.text_muted) })).fill(if active { col(p.surface_alt) } else { Color32::from_rgb(27, 31, 37) }).stroke(Stroke::new(1.0_f32, if active { col(p.border) } else { Color32::TRANSPARENT })).corner_radius(CornerRadius::same(16)).min_size(Vec2::new(0.0, 32.0))).clicked()
 }
 
 fn acid_btn(ui: &mut egui::Ui, label: &str, p: &ThemePalette) -> bool {

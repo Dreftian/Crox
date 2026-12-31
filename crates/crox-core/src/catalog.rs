@@ -64,6 +64,9 @@ pub fn starter_mods_for(game_id: &str) -> Vec<ModEntry> {
         if let Some(real) = crate::real_trainers::real_mods_for_steam_app(app_id) {
             return real;
         }
+        // Steam titles without recovered trainer data (Dota 2, Aniimo, utilities…) cannot be
+        // modded by Crox; Wand groups them under "Iniciar sin mods" instead of faking toggles.
+        return Vec::new();
     }
     vec![
         toggle(&format!("{game_id}-hp"), "Salud ilimitada", "Unlimited Health", "Interruptor local / perfil (sin inyección).", "Local profile toggle (no memory injection).", ModCategory::Player, "F1", 'A'),

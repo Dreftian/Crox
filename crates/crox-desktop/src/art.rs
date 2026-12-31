@@ -72,6 +72,8 @@ const COVER_ART: &[(u32, &[u8])] = &[
     (2909400, include_bytes!("../../../assets/embedded/cover_2909400.jpg")),
     (1030840, include_bytes!("../../../assets/embedded/cover_1030840.jpg")),
     (1817190, include_bytes!("../../../assets/embedded/cover_1817190.jpg")),
+    (570, include_bytes!("../../../assets/embedded/cover_dota2.jpg")),
+    (4126040, include_bytes!("../../../assets/embedded/cover_aniimo.jpg")),
 ];
 
 /// Square tiles for the sidebar library list. Installed titles use the official 32 px Steam app
@@ -144,16 +146,18 @@ pub struct ArtCache {
     /// Custom C-R-O-X block wordmark built in Wand's geometric lettering (725×109 grid).
     pub logo: Option<TextureHandle>,
     /// Original Crox Pro artwork (cosmic hero + UI mock-up banners), generated for this project.
-    pub pro_hero: Option<TextureHandle>,
-    pub pro_overlay: Option<TextureHandle>,
-    pub pro_remote: Option<TextureHandle>,
-    pub pro_themes: Option<TextureHandle>,
-    pub pro_unlimited: Option<TextureHandle>,
-    pub pro_noads: Option<TextureHandle>,
-    pub pro_organize: Option<TextureHandle>,
-    pub pro_nitro: Option<TextureHandle>,
     maps: HashMap<u32, TextureHandle>,
     pulse: Vec<TextureHandle>,
+    /// Wand 12.82 reference artwork used by the Crox 1.8 parity pass (Pro page, hero, clips).
+    pub wand_pro_w: Vec<Option<TextureHandle>>,
+    pub wand_clip_features: Vec<Option<TextureHandle>>,
+    pub wand_knight: Option<TextureHandle>,
+    pub wand_astronaut: Option<TextureHandle>,
+    pub wand_stars: Option<TextureHandle>,
+    pub wand_rocket: Option<TextureHandle>,
+    pub wand_vote: Option<TextureHandle>,
+    pub wand_precision_bg: Option<TextureHandle>,
+    pub wand_remote_phone: Option<TextureHandle>,
 }
 
 impl ArtCache {
@@ -175,17 +179,30 @@ impl ArtCache {
             .filter_map(|(i, bytes)| decode_texture(ctx, &format!("crox-highlight-{i}"), bytes))
             .collect();
         let logo = decode_texture(ctx, "crox-logo-wordmark", include_bytes!("../../../assets/embedded/logo_crox.png"));
-        let pro_hero = decode_texture(ctx, "crox-pro-hero", include_bytes!("../../../assets/embedded/pro_hero.jpg"));
-        let pro_overlay = decode_texture(ctx, "crox-pro-overlay", include_bytes!("../../../assets/embedded/pro_overlay.jpg"));
-        let pro_remote = decode_texture(ctx, "crox-pro-remote", include_bytes!("../../../assets/embedded/pro_remote.jpg"));
-        let pro_themes = decode_texture(ctx, "crox-pro-themes", include_bytes!("../../../assets/embedded/pro_themes.jpg"));
-        let pro_unlimited = decode_texture(ctx, "crox-pro-unlimited", include_bytes!("../../../assets/embedded/pro_unlimited.jpg"));
-        let pro_noads = decode_texture(ctx, "crox-pro-noads", include_bytes!("../../../assets/embedded/pro_noads.jpg"));
-        let pro_organize = decode_texture(ctx, "crox-pro-organize", include_bytes!("../../../assets/embedded/pro_organize.jpg"));
-        let pro_nitro = decode_texture(ctx, "crox-pro-nitro", include_bytes!("../../../assets/embedded/pro_nitro.jpg"));
         let maps = load_set(ctx, MAP_ART, "crox-map");
         let pulse = PULSE_ART.iter().enumerate().filter_map(|(i, bytes)| decode_texture(ctx, &format!("crox-pulse-{i}"), bytes)).collect();
-        Self { rows, heroes, icons, covers, details, highlights, logo, pro_hero, pro_overlay, pro_remote, pro_themes, pro_unlimited, pro_noads, pro_organize, pro_nitro, maps, pulse }
+        let wand_pro_w = [
+            include_bytes!("../../../assets/embedded/wand/pro_w_1.png").as_slice(),
+            include_bytes!("../../../assets/embedded/wand/pro_w_2.png").as_slice(),
+            include_bytes!("../../../assets/embedded/wand/pro_w_3.png").as_slice(),
+            include_bytes!("../../../assets/embedded/wand/pro_w_4.png").as_slice(),
+            include_bytes!("../../../assets/embedded/wand/pro_w_5.png").as_slice(),
+            include_bytes!("../../../assets/embedded/wand/pro_w_6.png").as_slice(),
+        ].iter().enumerate().map(|(i, bytes)| decode_texture(ctx, &format!("crox-wand-prow-{i}"), bytes)).collect();
+        let wand_clip_features = [
+            include_bytes!("../../../assets/embedded/wand/clip_feature_1.png").as_slice(),
+            include_bytes!("../../../assets/embedded/wand/clip_feature_2.png").as_slice(),
+            include_bytes!("../../../assets/embedded/wand/clip_feature_3.png").as_slice(),
+            include_bytes!("../../../assets/embedded/wand/clip_feature_4.png").as_slice(),
+        ].iter().enumerate().map(|(i, bytes)| decode_texture(ctx, &format!("crox-wand-clipfeat-{i}"), bytes)).collect();
+        let wand_knight = decode_texture(ctx, "crox-wand-knight", include_bytes!("../../../assets/embedded/wand_knight.png"));
+        let wand_astronaut = decode_texture(ctx, "crox-wand-astronaut", include_bytes!("../../../assets/embedded/wand_astronaut.png"));
+        let wand_stars = decode_texture(ctx, "crox-wand-stars", include_bytes!("../../../assets/embedded/wand_stars.png"));
+        let wand_rocket = decode_texture(ctx, "crox-wand-rocket-png", include_bytes!("../../../assets/embedded/wand/rocket.png"));
+        let wand_vote = decode_texture(ctx, "crox-wand-vote", include_bytes!("../../../assets/embedded/wand_vote.jpg"));
+        let wand_precision_bg = decode_texture(ctx, "crox-wand-precision", include_bytes!("../../../assets/embedded/wand_precision_bg.jpg"));
+        let wand_remote_phone = decode_texture(ctx, "crox-wand-remote-phone", include_bytes!("../../../assets/embedded/wand_remote_phone.jpg"));
+        Self { rows, heroes, icons, covers, details, highlights, logo, maps, pulse, wand_pro_w, wand_clip_features, wand_knight, wand_astronaut, wand_stars, wand_rocket, wand_vote, wand_precision_bg, wand_remote_phone }
     }
 
     pub fn row(&self, app_id: u32) -> Option<TextureId> {

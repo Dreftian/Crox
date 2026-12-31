@@ -50,7 +50,6 @@ pub enum LibraryFilter {
     All,
     Favorites,
     Installed,
-    Running,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -63,7 +62,6 @@ pub enum LibraryLayout {
 pub enum SortOrder {
     Rank,
     Name,
-    MostPlayed,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -144,7 +142,12 @@ pub fn reconcile_library_state(state: &mut AppState, steam: &[SteamGame], epic: 
         if let Some(g) = state.games.iter_mut().find(|g| g.steam_app_id == Some(sg.app_id)) {
             // Profiles saved by older releases carry placeholder mods: upgrade curated titles
             // to the real trainer metadata while preserving user-made mods and toggle values.
-            crox_core::real_trainers::merge_real_mods_into_game(g, sg.app_id);
+            if crox_core::real_trainers::real_mods_for_steam_app(sg.app_id).is_some() {
+                crox_core::real_trainers::merge_real_mods_into_game(g, sg.app_id);
+            } else {
+                // Unsupported Steam titles have no injectable trainer: drop legacy placeholder mods.
+                g.mods.retain(|m| m.id.starts_with("mod-"));
+            }
             g.platform = "Steam".into();
             g.install_dir = Some(sg.install_dir.to_string_lossy().to_string());
             g.size_bytes = sg.size_bytes;
@@ -254,6 +257,8 @@ pub struct CroxApp {
     /// Pantalla de carga inicial estilo Wand (se puede omitir con CROX_SKIP_SPLASH=1).
     pub splash_started: Instant,
     pub search_query: String,
+    /// Independent search box for the Biblioteca screen (Wand parity 1.8).
+    pub library_search: String,
     pub process_search: String,
     pub library_filter: LibraryFilter,
     pub library_layout: LibraryLayout,
@@ -381,6 +386,7 @@ impl CroxApp {
             route_fade_started: Instant::now(),
             splash_started: Instant::now(),
             search_query: String::new(),
+            library_search: String::new(),
             process_search: String::new(),
             library_filter: LibraryFilter::All,
             library_layout: LibraryLayout::Grid,
@@ -731,6 +737,37 @@ impl CroxApp {
         self.mark_dirty();
         self.cue(AudioCue::Disable);
         self.notify("Servidor Remoto detenido.", false);
+    }
+
+    /// Launch a title that cannot be modded (Dota 2, Aniimo, …) without attaching any runtime.
+    pub fn launch_without_mods(&mut self, game_id: &str) {
+        let Some(game) = self.state.find_game(game_id).cloned() else { return };
+        self.refresh_processes();
+        if self.running_pid_for(&game.exe_name).is_some() {
+            self.notify(format!("{} ya se está ejecutando (sin mods).", game.title), false);
+            return;
+        }
+        let mut ok = false;
+        if let Some(app_id) = game.steam_app_id {
+            if launch_steam_game(app_id).is_ok() {
+                ok = true;
+                self.notify(format!("Iniciando {} sin mods (Steam AppID {}). Este juego no admite inyección.", game.title, app_id), false);
+            }
+        }
+        if !ok {
+            if let Some(path) = game.custom_exe_path.as_deref().filter(|p| !p.trim().is_empty()) {
+                match launch_executable(path) {
+                    Ok(_) => { ok = true; self.notify(format!("Iniciando {} sin mods.", game.title), false); }
+                    Err(e) => { self.notify(e, true); return; }
+                }
+            }
+        }
+        if ok {
+            let label = Local::now().format("%Y-%m-%d %H:%M").to_string();
+            if let Some(g) = self.state.find_game_mut(game_id) { g.last_played = Some(label); }
+            self.cue(AudioCue::Execute);
+            self.mark_dirty();
+        }
     }
 
     pub fn start_session(&mut self, game_id: &str) {

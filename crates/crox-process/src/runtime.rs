@@ -277,8 +277,10 @@ pub fn probe_process(pid: u32, steam_app_id: u32) -> Result<String, String> {
             MemoryOp::Hook(kind) => {
                 if let Some(r) = hooks::RE2_HOOKS.iter().find(|r| r.mod_id == *id && r.kind == *kind) {
                     let va = mem.module_base.wrapping_add(r.rva as usize);
-                    let bytes = mem.read_bytes(va, r.overwrite_len)?;
-                    out.push(format!("{id}[hook {}] @0x{va:08X}: {} (bytes {})", r.label, if bytes == r.expected { "coincide" } else { "NO coincide" }, bytes.iter().map(|b| format!("{b:02X}")).collect::<Vec<_>>().join(" ")));
+                    let raw = mem.read_bytes(va, r.overwrite_len + r.trailer.len())?;
+                    let bytes = &raw[..r.overwrite_len];
+                    let verdict = if bytes == r.expected { "coincide" } else if hooks::looks_like_crox_patch(r, &raw) { "parche Crox previo (se recupera al activar)" } else { "NO coincide" };
+                    out.push(format!("{id}[hook {}] @0x{va:08X}: {} (bytes {})", r.label, verdict, bytes.iter().map(|b| format!("{b:02X}")).collect::<Vec<_>>().join(" ")));
                 }
             }
         }

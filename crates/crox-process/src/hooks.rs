@@ -12,6 +12,10 @@ pub struct HookRecipe {
     pub rva: u32,
     pub overwrite_len: usize,
     pub expected: &'static [u8],
+    /// Bytes immediately after the patched region in the verified build. They let
+    /// attach/install distinguish a stale Crox trampoline (left by a killed
+    /// Crox process) from unrelated code or another tool's hook.
+    pub trailer: &'static [u8],
     pub kind: HookKind,
 }
 
@@ -20,12 +24,28 @@ pub enum HookKind { NoReload, UnlimitedItems, FastKill, SkillPoints }
 
 pub const RE2_HOOKS: &[HookRecipe] = &[
     HookRecipe { mod_id: "9qtu0axl", label: "Sin Recargar", rva: 0x313585, overwrite_len: 5,
-        expected: &[0x89, 0x47, 0x0C, 0x5F, 0x5E], kind: HookKind::NoReload },
+        expected: &[0x89, 0x47, 0x0C, 0x5F, 0x5E],
+        trailer: &[0x59, 0xC2, 0x08, 0x00, 0xCC, 0xCC, 0x53], kind: HookKind::NoReload },
     HookRecipe { mod_id: "7ce0se0e", label: "Objetos ilimitados", rva: 0x5951AA, overwrite_len: 5,
-        expected: &[0x83, 0xC4, 0x04, 0x84, 0xC0], kind: HookKind::UnlimitedItems },
+        expected: &[0x83, 0xC4, 0x04, 0x84, 0xC0],
+        trailer: &[0x74, 0x05, 0x83, 0xC8, 0xFF, 0xEB, 0x03], kind: HookKind::UnlimitedItems },
     HookRecipe { mod_id: "l79xdb9y", label: "Matar Rapido", rva: 0x42AFD3, overwrite_len: 7,
-        expected: &[0xF3, 0x0F, 0x2C, 0xC0, 0x01, 0x43, 0x04], kind: HookKind::FastKill },
+        expected: &[0xF3, 0x0F, 0x2C, 0xC0, 0x01, 0x43, 0x04],
+        trailer: &[0x8B, 0x84, 0x24, 0xFC], kind: HookKind::FastKill },
 ];
+
+/// True only when the bytes at a recipe site look exactly like the 5-byte E9
+/// trampoline written by Crox (relative jump + NOP padding) and the untouched
+/// trailer still matches this verified game build. Used to recover after a
+/// previous Crox was terminated without running its RAII detach.
+pub fn looks_like_crox_patch(recipe: &HookRecipe, bytes: &[u8]) -> bool {
+    let tail = recipe.overwrite_len + recipe.trailer.len();
+    bytes.len() >= tail
+        && recipe.overwrite_len >= 5
+        && bytes[0] == 0xE9
+        && bytes[5..recipe.overwrite_len].iter().all(|b| *b == 0x90)
+        && bytes[recipe.overwrite_len..tail] == *recipe.trailer
+}
 
 pub fn recipe_for(mod_id: &str) -> Option<&'static HookRecipe> {
     RE2_HOOKS.iter().find(|r| r.mod_id == mod_id)
@@ -153,9 +173,27 @@ mod win {
         if recipe.expected.len() != recipe.overwrite_len || recipe.overwrite_len < 5 { return Err("receta de hook invalida".into()); }
         let hook_va = mem.module_base.checked_add(recipe.rva as usize).ok_or("VA de hook desbordada")?;
         if recipe.rva as usize + recipe.overwrite_len > mem.module_size as usize { return Err("el hook cae fuera de la imagen del modulo".into()); }
-        let original = mem.read_bytes(hook_va, recipe.overwrite_len)?;
+        let raw = mem.read_bytes(hook_va, recipe.overwrite_len + recipe.trailer.len())?;
+        let original = raw[..recipe.overwrite_len].to_vec();
         if original.as_slice() != recipe.expected {
-            return Err(format!("{}: los bytes del juego no coinciden con la build esperada; NO se instala el hook.", recipe.label));
+            if !looks_like_crox_patch(recipe, &raw) {
+                return Err(format!("{}: los bytes del juego no coinciden con la build esperada; NO se instala el hook.", recipe.label));
+            }
+            // Recuperacion segura: el sitio contiene un salto E9 de una instancia
+            // anterior de Crox que murio sin restaurar. El trailer intacto confirma
+            // la build; restauramos los bytes originales verificados antes de
+            // instalar un stub nuevo (el stub antiguo queda huerfano en el juego).
+            let threads = mem.suspend_other_threads();
+            let old_prot = match mem.protect(hook_va, recipe.overwrite_len, 0x40) {
+                Ok(p) => p, Err(e) => { drop(threads); return Err(format!("{}: no se pudo recuperar el parche previo: {e}", recipe.label)); }
+            };
+            let mut recovered = true; let mut recover_err: Option<String> = None;
+            if let Err(e) = mem.write_bytes(hook_va, recipe.expected) { recovered = false; recover_err = Some(e); }
+            else if let Err(e) = mem.flush_icache(hook_va, recipe.overwrite_len) { recovered = false; recover_err = Some(e); }
+            else { match mem.read_bytes(hook_va, recipe.overwrite_len) { Ok(now) if now == recipe.expected => {}, Ok(_) => { recovered = false; recover_err = Some("la verificacion al recuperar el parche previo fallo".into()); }, Err(e) => { recovered = false; recover_err = Some(e); } } }
+            let _ = mem.protect(hook_va, recipe.overwrite_len, old_prot);
+            drop(threads);
+            if !recovered { return Err(format!("{}: no se pudo recuperar el parche anterior de Crox: {}", recipe.label, recover_err.unwrap_or_default())); }
         }
         let ret_va = hook_va + recipe.overwrite_len;
         let stub_addr = mem.alloc_exec(256)?;

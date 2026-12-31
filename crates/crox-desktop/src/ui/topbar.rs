@@ -101,8 +101,10 @@ pub fn render(app: &mut CroxApp, ctx: &egui::Context) {
             let home_center = egui::pos2(group_left + 20.0, cy);
             let home_rect = Rect::from_center_size(home_center, egui::vec2(40.0, 40.0));
             let home = ui.interact(home_rect, ui.id().with("topbar_home"), Sense::click());
-            let home_bg = if home.hovered() { col([98, 102, 108]) } else { col([85, 88, 93]) };
-            painter.circle_filled(home_center, 20.0, home_bg);
+            let home_t = ui.ctx().animate_bool_with_time(home.id.with("h"), home.hovered(), if app.motion_enabled() { 0.16 } else { 0.0 });
+            let home_bg = col([(85.0 + 15.0 * home_t) as u8, (88.0 + 15.0 * home_t) as u8, (93.0 + 15.0 * home_t) as u8]);
+            if home_t > 0.01 { painter.circle_stroke(home_center, 20.0 + 2.4 * home_t, Stroke::new(1.2_f32, Color32::from_rgba_unmultiplied(102, 255, 170, (130.0 * home_t) as u8))); }
+            painter.circle_filled(home_center, 20.0 + 1.3 * home_t, home_bg);
             paint_home_icon(&painter, home_center);
             if home
                 .on_hover_cursor(CursorIcon::PointingHand)
@@ -114,8 +116,10 @@ pub fn render(app: &mut CroxApp, ctx: &egui::Context) {
 
             let search_rect = Rect::from_min_size(egui::pos2(group_left + 47.0, y0 + 7.5), egui::vec2(search_w, 40.0));
             let search_hit = ui.interact(search_rect, ui.id().with("topbar_search_bg"), Sense::click());
-            let search_bg = if search_hit.hovered() || app.show_search_overlay { col([100, 104, 110]) } else { col([85, 88, 93]) };
+            let search_t = ui.ctx().animate_bool_with_time(search_hit.id.with("h"), search_hit.hovered() || app.show_search_overlay, if app.motion_enabled() { 0.16 } else { 0.0 });
+            let search_bg = col([(85.0 + 16.0 * search_t) as u8, (88.0 + 16.0 * search_t) as u8, (93.0 + 17.0 * search_t) as u8]);
             painter.rect_filled(search_rect, 20.0, search_bg);
+            if search_t > 0.01 { painter.rect_stroke(search_rect, 20.0, Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(255, 255, 255, (42.0 * search_t) as u8)), egui::StrokeKind::Inside); }
             paint_search_icon(&painter, egui::pos2(search_rect.left() + 19.0, cy));
             let search_label = if app.search_query.trim().is_empty() { tr(lang, "Buscar", "Search").to_string() } else { app.search_query.clone() };
             let label_galley = crate::ui::truncated_galley(&painter, &search_label, fid(14.0, FONT_SEMI), Color32::from_rgb(242, 243, 245), search_rect.width() - 54.0);
@@ -131,7 +135,8 @@ pub fn render(app: &mut CroxApp, ctx: &egui::Context) {
             let help_center = egui::pos2(x1 - 446.5, cy);
             let help_rect = Rect::from_center_size(help_center, egui::vec2(40.0, 40.0));
             let help = ui.interact(help_rect, ui.id().with("topbar_help"), Sense::click());
-            painter.circle_filled(help_center, 16.0, if help.hovered() { col([83, 87, 94]) } else { col([72, 75, 81]) });
+            let help_t = ui.ctx().animate_bool_with_time(help.id.with("h"), help.hovered(), if app.motion_enabled() { 0.16 } else { 0.0 });
+            painter.circle_filled(help_center, 16.0 + 1.4 * help_t, col([(72.0 + 12.0 * help_t) as u8, (75.0 + 13.0 * help_t) as u8, (81.0 + 14.0 * help_t) as u8]));
             painter.circle_stroke(help_center, 8.2, Stroke::new(1.8_f32, Color32::WHITE));
             painter.text(
                 help_center + egui::vec2(0.0, 0.2),
@@ -152,7 +157,9 @@ pub fn render(app: &mut CroxApp, ctx: &egui::Context) {
             let news_center = egui::pos2(x1 - 406.5, cy);
             let news_rect = Rect::from_center_size(news_center, egui::vec2(38.0, 40.0));
             let news = ui.interact(news_rect, ui.id().with("topbar_news"), Sense::click());
-            let news_col = if news.hovered() { Color32::from_rgb(255, 255, 120) } else { col([255, 255, 51]) };
+            let news_t = ui.ctx().animate_bool_with_time(news.id.with("h"), news.hovered(), if app.motion_enabled() { 0.16 } else { 0.0 });
+            let news_col = Color32::from_rgb(255, 255, (51.0 + 75.0 * news_t) as u8);
+            if news_t > 0.01 { painter.circle_filled(news_center, 15.0 + 1.6 * news_t, Color32::from_rgba_unmultiplied(255, 255, 80, (24.0 * news_t) as u8)); }
             paint_news_icon(&painter, news_center, news_col);
             if news
                 .on_hover_cursor(CursorIcon::PointingHand)
@@ -165,6 +172,8 @@ pub fn render(app: &mut CroxApp, ctx: &egui::Context) {
             let clock_center = egui::pos2(x1 - 366.5, cy);
             let clock_rect = Rect::from_center_size(clock_center, egui::vec2(38.0, 40.0));
             let clock = ui.interact(clock_rect, ui.id().with("topbar_clock"), Sense::click());
+            let clock_t = ui.ctx().animate_bool_with_time(clock.id.with("h"), clock.hovered(), if app.motion_enabled() { 0.16 } else { 0.0 });
+            if clock_t > 0.01 { painter.circle_filled(clock_center, 14.0 + 1.8 * clock_t, Color32::from_white_alpha((26.0 * clock_t) as u8)); }
             paint_clock_icon(&painter, clock_center);
             if clock
                 .on_hover_cursor(CursorIcon::PointingHand)
@@ -178,7 +187,9 @@ pub fn render(app: &mut CroxApp, ctx: &egui::Context) {
             let pill_right = x1 - 159.0;
             let pill_rect = Rect::from_min_size(egui::pos2(pill_right - 144.0, y0 + 14.0), egui::vec2(144.0, 26.0));
             let pill = ui.interact(pill_rect, ui.id().with("topbar_pro"), Sense::click());
-            painter.rect_filled(pill_rect, 13.0, col([206, 222, 246]));
+            let pill_t = ui.ctx().animate_bool_with_time(pill.id.with("h"), pill.hovered(), if app.motion_enabled() { 0.16 } else { 0.0 });
+            if pill_t > 0.01 { painter.rect_filled(pill_rect.expand(1.5 + 3.0 * pill_t), 14.0, Color32::from_rgba_unmultiplied(125, 211, 252, (52.0 * pill_t) as u8)); }
+            painter.rect_filled(pill_rect, 13.0, col([(206.0 + 20.0 * pill_t) as u8, (222.0 + 14.0 * pill_t) as u8, (246.0 + 6.0 * pill_t) as u8]));
             // Soft cyan gradient seam before the white CTA.
             let grad_left = pill_rect.left() + 40.0;
             let grad_right = pill_rect.left() + 72.0;
@@ -193,9 +204,9 @@ pub fn render(app: &mut CroxApp, ctx: &egui::Context) {
                     col(c),
                 );
             }
-            if pill.hovered() {
+            if pill_t > 0.01 {
                 let glow = Rect::from_min_size(pill_rect.min, egui::vec2(66.0, 26.0));
-                painter.rect_filled(glow, 13.0, Color32::from_white_alpha(18));
+                painter.rect_filled(glow, 13.0, Color32::from_white_alpha((18.0 * pill_t) as u8));
             }
             let white_left = pill_rect.left() + 65.0;
             painter.rect_filled(
@@ -255,7 +266,8 @@ pub fn render(app: &mut CroxApp, ctx: &egui::Context) {
             let close_cx = x1 - 19.0;
             let min_rect = Rect::from_center_size(egui::pos2(min_cx, cy), egui::vec2(46.0, 34.0));
             let min_resp = ui.interact(min_rect, ui.id().with("win_min"), Sense::click());
-            if min_resp.hovered() { painter.rect_filled(min_rect, 6.0, col([42, 46, 53])); }
+            let min_t = ui.ctx().animate_bool_with_time(min_resp.id.with("h"), min_resp.hovered(), if app.motion_enabled() { 0.12 } else { 0.0 });
+            if min_t > 0.01 { painter.rect_filled(min_rect, 6.0, Color32::from_rgba_unmultiplied(64, 69, 79, (255.0 * min_t) as u8)); }
             painter.line_segment(
                 [egui::pos2(min_cx - 5.5, cy), egui::pos2(min_cx + 5.5, cy)],
                 Stroke::new(1.6_f32, WHITE),
@@ -266,7 +278,8 @@ pub fn render(app: &mut CroxApp, ctx: &egui::Context) {
 
             let max_rect = Rect::from_center_size(egui::pos2(max_cx, cy), egui::vec2(46.0, 34.0));
             let max_resp = ui.interact(max_rect, ui.id().with("win_max"), Sense::click());
-            if max_resp.hovered() { painter.rect_filled(max_rect, 6.0, col([42, 46, 53])); }
+            let max_t = ui.ctx().animate_bool_with_time(max_resp.id.with("h"), max_resp.hovered(), if app.motion_enabled() { 0.12 } else { 0.0 });
+            if max_t > 0.01 { painter.rect_filled(max_rect, 6.0, Color32::from_rgba_unmultiplied(64, 69, 79, (255.0 * max_t) as u8)); }
             painter.rect_stroke(
                 Rect::from_center_size(egui::pos2(max_cx, cy), egui::vec2(10.0, 10.0)),
                 0.0,
@@ -279,7 +292,8 @@ pub fn render(app: &mut CroxApp, ctx: &egui::Context) {
 
             let close_rect = Rect::from_center_size(egui::pos2(close_cx, cy), egui::vec2(46.0, 34.0));
             let close_resp = ui.interact(close_rect, ui.id().with("win_close"), Sense::click());
-            if close_resp.hovered() { painter.rect_filled(close_rect, 6.0, Color32::from_rgb(196, 43, 28)); }
+            let close_t = ui.ctx().animate_bool_with_time(close_resp.id.with("h"), close_resp.hovered(), if app.motion_enabled() { 0.12 } else { 0.0 });
+            if close_t > 0.01 { painter.rect_filled(close_rect, 6.0, Color32::from_rgba_unmultiplied(196, 43, 28, (255.0 * close_t) as u8)); }
             let x_off = 5.0;
             let close_col = if close_resp.hovered() { Color32::WHITE } else { col([240, 242, 245]) };
             painter.line_segment([egui::pos2(close_cx - x_off, cy - x_off), egui::pos2(close_cx + x_off, cy + x_off)], Stroke::new(1.6_f32, close_col));
@@ -755,6 +769,12 @@ fn render_profile_menu(app: &mut CroxApp, ctx: &egui::Context) {
         return;
     }
     let lang = app.lang();
+    let motion = app.motion_enabled();
+    let open_t = ctx.animate_bool_with_time(egui::Id::new("crox_profile_menu_open"), true, if motion { 0.16 } else { 0.0 });
+    if open_t < 1.0 { ctx.request_repaint(); }
+    let slide = (1.0 - open_t) * 10.0;
+    let ink = Color32::from_white_alpha((255.0 * open_t) as u8);
+    let menu_ctx = ctx.clone();
     let screen = ctx.screen_rect();
     let mut action: Option<ProfileAction> = None;
     let mut close = false;
@@ -772,12 +792,12 @@ fn render_profile_menu(app: &mut CroxApp, ctx: &egui::Context) {
             let width = 290.0;
             let height = 392.0;
             let rect = Rect::from_min_size(
-                Pos2::new(screen.right() - 42.0 - width, 60.0),
+                Pos2::new(screen.right() - 42.0 - width, 60.0 + slide),
                 Vec2::new(width, height),
             );
-            p.rect_filled(rect.translate(Vec2::new(0.0, 8.0)), 16.0, Color32::from_black_alpha(70));
-            p.rect_filled(rect, 16.0, Color32::from_rgba_unmultiplied(64, 68, 75, 245));
-            p.rect_stroke(rect, 16.0, Stroke::new(1.0_f32, col([103, 108, 118])), egui::StrokeKind::Inside);
+            p.rect_filled(rect.translate(Vec2::new(0.0, 8.0)), 16.0, Color32::from_black_alpha((70.0 * open_t) as u8));
+            p.rect_filled(rect, 16.0, Color32::from_rgba_unmultiplied(64, 68, 75, (245.0 * open_t) as u8));
+            p.rect_stroke(rect, 16.0, Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(103, 108, 118, (255.0 * open_t) as u8)), egui::StrokeKind::Inside);
 
             let inner_l = rect.left() + 8.0;
             let inner_r = rect.right() - 8.0;
@@ -788,21 +808,22 @@ fn render_profile_menu(app: &mut CroxApp, ctx: &egui::Context) {
                 let r = Rect::from_min_size(Pos2::new(inner_l, y), Vec2::new(inner_r - inner_l, h));
                 let resp = ui.interact(r, ui.id().with(("crox_profile_item", id)), Sense::click());
                 let painter = ui.painter().clone();
-                if resp.hovered() {
-                    painter.rect_filled(r, 8.0, Color32::from_white_alpha(14));
+                let hv = menu_ctx.animate_bool_with_time(resp.id.with("h"), resp.hovered(), if motion { 0.14 } else { 0.0 });
+                if hv > 0.01 {
+                    painter.rect_filled(r, 8.0, Color32::from_white_alpha((15.0 * hv) as u8));
                 }
                 let cy = r.center().y;
                 if kind == "profile" {
                     paint_avatar(&painter, Pos2::new(rect.left() + 30.0, cy), false);
                 } else {
-                    paint_profile_icon(&painter, Pos2::new(rect.left() + 30.0, cy), kind, WHITE);
+                    paint_profile_icon(&painter, Pos2::new(rect.left() + 30.0, cy), kind, ink);
                 }
-                painter.text(Pos2::new(text_x, cy), Align2::LEFT_CENTER, label, fid(15.0, if accent { FONT_BOLD } else { FONT_SEMI }), WHITE);
+                painter.text(Pos2::new(text_x, cy), Align2::LEFT_CENTER, label, fid(15.0, if accent { FONT_BOLD } else { FONT_SEMI }), ink);
                 if ext {
                     let c = Pos2::new(r.right() - 18.0, cy);
-                    painter.line_segment([c + Vec2::new(-4.0, 4.0), c + Vec2::new(4.0, -4.0)], Stroke::new(1.5_f32, WHITE));
-                    painter.line_segment([c + Vec2::new(-2.0, -4.0), c + Vec2::new(4.0, -4.0)], Stroke::new(1.5_f32, WHITE));
-                    painter.line_segment([c + Vec2::new(4.0, -4.0), c + Vec2::new(4.0, 2.0)], Stroke::new(1.5_f32, WHITE));
+                    painter.line_segment([c + Vec2::new(-4.0, 4.0), c + Vec2::new(4.0, -4.0)], Stroke::new(1.5_f32, ink));
+                    painter.line_segment([c + Vec2::new(-2.0, -4.0), c + Vec2::new(4.0, -4.0)], Stroke::new(1.5_f32, ink));
+                    painter.line_segment([c + Vec2::new(4.0, -4.0), c + Vec2::new(4.0, 2.0)], Stroke::new(1.5_f32, ink));
                 }
                 if resp.on_hover_cursor(CursorIcon::PointingHand).clicked() {
                     *action_out = Some(action_value);

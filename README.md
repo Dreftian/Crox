@@ -1,19 +1,19 @@
-# Crox 1.10.1
+# Crox 1.11.0
 
 **Tus juegos. Tus mods. Sin límites.**  
 Aplicación de escritorio nativa para Windows escrita en **Rust** (egui/eframe), con una landing web en **React + JSX** y una página **Crox Pro** original. Inspirada en la experiencia de usuario de Wand 12.82.0, sin Electron ni dependencias de su backend.
 
-[![Release](https://img.shields.io/badge/release-v1.10.1-39d8d9)](https://github.com/Dreftian/Crox/releases/tag/v1.10.1)
+[![Release](https://img.shields.io/badge/release-v1.11.0-39d8d9)](https://github.com/Dreftian/Crox/releases/tag/v1.11.0)
 [![Rust](https://img.shields.io/badge/Rust-1.85%2B%20%7C%20Windows%20x64-ea5b1c)](https://github.com/Dreftian/Crox)
-[![Tests](https://img.shields.io/badge/tests-33%20passing-34d399)](https://github.com/Dreftian/Crox/actions)
+[![Tests](https://img.shields.io/badge/tests-34%20passing-34d399)](https://github.com/Dreftian/Crox/actions)
 [![License](https://img.shields.io/badge/license-MIT-7c5cff)](LICENSE)
 
 - **Repositorio:** https://github.com/Dreftian/Crox
 - **Landing (GitHub Pages):** https://dreftian.github.io/Crox/
-- **Instalador:** [Crox-Setup-1.10.1.exe](https://github.com/Dreftian/Crox/releases/download/v1.10.1/Crox-Setup-1.10.1.exe) — tamaños y SHA-256 exactos en la página de la release
-- **ZIP portable:** [Crox-1.10.1-portable-win64.zip](https://github.com/Dreftian/Crox/releases/download/v1.10.1/Crox-1.10.1-portable-win64.zip)
+- **Instalador:** [Crox-Setup-1.11.0.exe](https://github.com/Dreftian/Crox/releases/download/v1.11.0/Crox-Setup-1.11.0.exe) — tamaños y SHA-256 exactos en la página de la release
+- **ZIP portable:** [Crox-1.11.0-portable-win64.zip](https://github.com/Dreftian/Crox/releases/download/v1.11.0/Crox-1.11.0-portable-win64.zip)
 
-> ### Estado real del motor en Crox 1.10.1 (leer primero)
+> ### Estado real del motor en Crox 1.11.0 (leer primero)
 > Crox tiene un motor nativo en Rust con escrituras verificadas, hooks inline x86 propios y Lua 5.4 embebido. En **Resident Evil Revelations 2 (Steam v5.00, x86)** hay **7 de 8 controles habilitados**:
 > - **Datos congelados/verificados en memoria (4):** Salud ilimitada (`jjd84fso`; prueba de 540→1000 y reposición tras daño), BP ilimitados (`btiie89b`, 9.999.999), Oro ilimitado (`9qhqe2ql`, 9.999.999) y **Puntos de Habilidad ilimitados (`7huorm9n`, pRaidBase+0xC1D8: 20→9.999.999 en la sesión real; antes usaba un hook de lectura que no funcionaba)**.
 > - **Hooks inline x86 propios (3):** Sin Recargar (`9qtu0axl`, **RVA 0x313585**, retorno normal de la función de gasto de munición llamada desde 0x714fc0; en 1.10.1 se revirtió el cambio erróneo de 1.10.0 a 0x3134BD), Objetos ilimitados (`7ce0se0e`, RVA 0x5951AA, lógica equivalente a la tabla pública para hierbas, torniquetes, desinfectante, subarmas y bolsa de munición) y Matar Rápido (`l79xdb9y`, RVA 0x42AFD3, daño 100.000; confirmado por el usuario en partida y con escritura de pila corregida en 1.8.1). Los tres validan bytes originales, instalan, releen y restauran; la instalación/rollback está verificada. El efecto de Sin Recargar y Objetos ilimitados se comprueba al usarlos en una partida cargada; si algo no se comporta como esperas, abre el icono amarillo «i» para ver exactamente qué cambia.
@@ -21,6 +21,16 @@ Aplicación de escritorio nativa para Windows escrita en **Rust** (egui/eframe),
 > - **Icono amarillo de información:** en cada mod de la ficha, pulsa el círculo `i` (o pasa el cursor) para abrir una tarjeta con qué hace, su estado, atajo, rango/paso si es numérico y si el motor lo admite en tu versión. Los textos son propios y describen el motor real de Crox.
 >
 > Crox **no usa DLL empaquetadas de Wand/WeMod, no elude autenticación ni pagos y no inyecta una DLL en el juego**. Crox Pro es una demostración local sin cobros. La consola Lua está integrada (perfil → Scripts Lua) y limita cada ejecución a 3 s.
+
+## Novedades de Crox 1.11.0 — movimiento, transiciones e interacciones
+- **Tarjetas vivas:** en Inicio, los héroes, «Mis juegos», populares, tendencias y momentos destacados responden al cursor con elevación, escala y halo suaves (0.16 s, easing cúbico). El carrusel mantiene su desplazamiento animado y el título del héroe entra con fundido y pequeño desplazamiento.
+- **Barra lateral y barra superior:** píldoras de navegación con transición de opacidad/anchura, barra indicadora verde animada, iconos que crecen ligeramente al pasar el cursor; píldora de juego seleccionado animada. En la barra superior: Inicio, Buscar, Ayuda, Novedades, Reloj, cápsula Hazte Pro y controles de ventana con cambios de color, escala y halo progresivos.
+- **Menú de perfil:** aparece deslizándose 10 px con fundido y sus filas iluminan el fondo de forma progresiva.
+- **Avisos (toasts):** entran desde la derecha con fundido y salen suavemente antes de caducar; los errores siguen usando su color propio.
+- **Cambio de pantalla:** fundido más ligero que antes, acompañado de un barrido fino verde menta, en lugar del oscurecimiento brusco previo.
+- **Respeta tus preferencias:** todos estos efectos consultan «Efectos y animaciones» y «Reducir movimiento»; con ellos desactivados los cambios son instantáneos.
+- **Motor:** preparada la recuperación de parches Crox obsoletos (si una instancia anterior no pudo restaurar sus hooks) antes de reinstalar; sin cambios en las direcciones verificadas de RE2. Se mantiene pendiente la validación en partida de los efectos de Sin Recargar/Objetos y la cobertura del resto de juegos.
+- **Pruebas:** 34 tests automáticos pasan y 2 live ignorados; compilación debug/release sin avisos.
 
 ## Novedades de Crox 1.10.1 — mods revisados e información emergente
 - **1.10.1 — corregido el sitio de Sin Recargar (revertido a 0x313585):** en 1.10.0 se cambió por error a 0x3134BD, la salida de la función A (0x313430, llamada desde 0x71517D/0x715192), que no es la ruta de disparo. El desensamblado en vivo muestra que la función B (0x3134E0) se llama desde 0x714FC0-0x714FD7 dentro del gasto de munición (`call 0x6fb130`, resta `ebx`, llama a B con el cargador de `[esi+7380]`); su retorno normal es 0x313585 y coincide con el AOB público `89 47 0C 5F 5E 59 C2 08 00 CC CC 53`. Crox 1.10.1 instala de nuevo el hook en **RVA 0x313585**; la salida alternativa 0x31356D no se toca. Prueba unitaria añadida para evitar la regresión.

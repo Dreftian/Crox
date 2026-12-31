@@ -84,6 +84,7 @@ pub struct ActiveSession {
 pub struct Toast {
     pub text: String,
     pub is_error: bool,
+    pub started_at: Instant,
     pub expires_at: Instant,
 }
 
@@ -674,6 +675,7 @@ impl CroxApp {
         self.toast = Some(Toast {
             text: text.into(),
             is_error,
+            started_at: Instant::now(),
             expires_at: Instant::now() + Duration::from_secs(4),
         });
     }
@@ -1299,9 +1301,14 @@ impl eframe::App for CroxApp {
         if self.motion_enabled() {
             let t = (self.route_fade_started.elapsed().as_secs_f32() / 0.20).min(1.0);
             if t < 1.0 {
-                let a = ((1.0 - t).powi(2) * 130.0) as u8;
-                ctx.layer_painter(egui::LayerId::new(egui::Order::Middle, egui::Id::new("crox_route_fade")))
-                    .rect_filled(ctx.screen_rect(), 0.0, egui::Color32::from_black_alpha(a));
+                let e = ui::ease_out_cubic(t);
+                let fade_painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Middle, egui::Id::new("crox_route_fade")));
+                let a = ((1.0 - e) * 78.0) as u8;
+                fade_painter.rect_filled(ctx.screen_rect(), 0.0, egui::Color32::from_black_alpha(a));
+                // Fine accent sweep instead of a hard dark flash between routes.
+                let screen = ctx.screen_rect();
+                let y = screen.top() + screen.height() * e;
+                fade_painter.rect_filled(egui::Rect::from_min_size(egui::pos2(screen.left(), y), egui::vec2(screen.width(), 2.0)), 0.0, egui::Color32::from_rgba_unmultiplied(102, 255, 170, ((1.0 - e) * 170.0) as u8));
                 ctx.request_repaint();
             }
         }
@@ -1313,23 +1320,29 @@ impl eframe::App for CroxApp {
 
         ui::topbar::render_modals(self, ctx);
 
+        let toast_motion = self.motion_enabled();
         if let Some(toast) = &self.toast {
-            if Instant::now() < toast.expires_at {
+            let now = Instant::now();
+            if now < toast.expires_at {
                 let p = self.palette();
-                let border = if toast.is_error { Self::c(p.danger) } else { Self::c(p.accent) };
+                let enter = if toast_motion { ui::ease_out_cubic(now.duration_since(toast.started_at).as_secs_f32() / 0.18) } else { 1.0 };
+                let exit = if toast_motion { ((toast.expires_at - now).as_secs_f32() / 0.28).clamp(0.0, 1.0) } else { 1.0 };
+                let vis = enter * exit;
+                if toast_motion && (enter < 1.0 || exit < 1.0) { ctx.request_repaint(); }
+                let border = (if toast.is_error { Self::c(p.danger) } else { Self::c(p.accent) }).gamma_multiply(vis);
                 egui::Area::new(egui::Id::new("crox_toast"))
-                    .anchor(egui::Align2::RIGHT_BOTTOM, egui::vec2(-20.0, -20.0))
+                    .anchor(egui::Align2::RIGHT_BOTTOM, egui::vec2(-20.0 + 30.0 * (1.0 - enter), -20.0 + 5.0 * (1.0 - enter)))
                     .order(egui::Order::Tooltip)
                     .show(ctx, |ui| {
                         ui.set_max_width(380.0);
                         egui::Frame::new()
-                            .fill(Self::c(p.surface_alt))
+                            .fill(Self::c(p.surface_alt).gamma_multiply(vis))
                             .stroke(Stroke::new(1.2_f32, border))
                             .corner_radius(CornerRadius::same(10))
                             .inner_margin(egui::Margin::symmetric(14, 10))
                             .show(ui, |ui| {
                                 ui.set_max_width(352.0);
-                                ui.add(egui::Label::new(egui::RichText::new(&toast.text).color(Self::c(p.text_primary)).size(13.0)).wrap());
+                                ui.add(egui::Label::new(egui::RichText::new(&toast.text).color(Self::c(p.text_primary).gamma_multiply(vis)).size(13.0)).wrap());
                             });
                     });
             } else {

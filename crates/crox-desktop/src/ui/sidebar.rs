@@ -111,25 +111,36 @@ pub fn render(app: &mut CroxApp, ctx: &egui::Context) {
                     NavTarget::Route(r) => app.route == *r,
                     NavTarget::Pro => false,
                 };
+                let motion = app.motion_enabled();
+                let ht = ui.ctx().animate_bool_with_time(resp.id.with("h"), resp.hovered(), if motion { 0.16 } else { 0.0 });
+                let at = ui.ctx().animate_bool_with_time(resp.id.with("a"), active, if motion { 0.22 } else { 0.0 });
                 let cy = row.center().y;
                 if compact {
                     let pill = Rect::from_center_size(egui::pos2(origin.x + w * 0.5, cy), egui::vec2(42.0, 33.0));
-                    if resp.hovered() || active {
-                        painter.rect_filled(pill, 8.0, Color32::from_white_alpha(if active { 26 } else { 14 }));
+                    let a = (ht * 14.0).max(at * 26.0);
+                    if a > 0.5 {
+                        painter.rect_filled(pill, 8.0, Color32::from_white_alpha(a as u8));
                     }
-                    paint_nav_icon(&painter, *icon, Rect::from_center_size(pill.center(), egui::vec2(19.0, 19.0)), TXT);
+                    let grow = 18.0 + 2.0 * ht;
+                    paint_nav_icon(&painter, *icon, Rect::from_center_size(pill.center(), egui::vec2(grow, grow)), TXT);
                 } else {
-                    if resp.hovered() || active {
+                    let a = (ht * 14.0).max(at * 24.0);
+                    if a > 0.5 {
+                        let inset = 16.0 - 8.0 * at;
                         painter.rect_filled(
-                            Rect::from_min_size(egui::pos2(origin.x + 8.0, top + 2.0), egui::vec2(w - 16.0, nav_row_h - 3.6)),
+                            Rect::from_min_size(egui::pos2(origin.x + inset, top + 2.0), egui::vec2(w - inset * 2.0, nav_row_h - 3.6)),
                             7.0,
-                            Color32::from_white_alpha(if active { 24 } else { 14 }),
+                            Color32::from_white_alpha(a as u8),
                         );
                     }
+                    if at > 0.01 {
+                        let bar_h = (nav_row_h - 14.0) * at;
+                        painter.rect_filled(Rect::from_min_size(egui::pos2(origin.x + 9.0, cy - bar_h * 0.5), egui::vec2(3.0, bar_h)), 1.5, Color32::from_rgba_unmultiplied(102, 255, 170, (235.0 * at) as u8));
+                    }
                     let icon_rect = if *icon == NavIcon::Sparkles {
-                        Rect::from_min_size(egui::pos2(origin.x + 24.0, cy - 9.0), egui::vec2(18.0, 18.0))
+                        Rect::from_center_size(egui::pos2(origin.x + 33.0 + 2.0 * ht, cy), egui::vec2(18.0 + 1.6 * ht, 18.0 + 1.6 * ht))
                     } else {
-                        Rect::from_min_size(egui::pos2(origin.x + 25.0, cy - 8.0), egui::vec2(16.0, 16.0))
+                        Rect::from_center_size(egui::pos2(origin.x + 33.0 + 2.0 * ht, cy), egui::vec2(16.0 + 1.4 * ht, 16.0 + 1.4 * ht))
                     };
                     paint_nav_icon(&painter, *icon, icon_rect, TXT);
                 let label_galley = truncated_galley(&painter, label, fid(nav_font, FONT_BOLD), TXT, (w - 64.0).max(80.0));
@@ -187,17 +198,26 @@ pub fn render(app: &mut CroxApp, ctx: &egui::Context) {
                         for game in app.state.games.iter().filter(|g| !g.mods.is_empty()) {
                             let (row, resp) = ui.allocate_exact_size(egui::vec2(w, row_h), Sense::click());
                             let selected = matches!(&app.route, Route::Game(cur) if cur == &game.id);
+                            let motion = app.motion_enabled();
+                            let ht = child_painter.ctx().animate_bool_with_time(resp.id.with("h"), resp.hovered(), if motion { 0.15 } else { 0.0 });
+                            let st = child_painter.ctx().animate_bool_with_time(resp.id.with("s"), selected, if motion { 0.20 } else { 0.0 });
                             let cy = row.center().y;
-                            if resp.hovered() || selected {
+                            let alpha_row = if compact { (ht * 14.0).max(st * 36.0) } else { (ht * 12.0).max(st * if in_game { 36.0 } else { 20.0 }) };
+                            if alpha_row > 0.5 {
                                 if compact {
                                     let pill = Rect::from_center_size(row.center(), egui::vec2(42.0, row_h - 4.0));
-                                    child_painter.rect_filled(pill, 7.0, Color32::from_white_alpha(if selected { 36 } else { 14 }));
+                                    child_painter.rect_filled(pill, 7.0, Color32::from_white_alpha(alpha_row as u8));
                                 } else {
-                                    let inset = if in_game { 10.0 } else { 6.0 };
-                                    child_painter.rect_filled(Rect::from_min_size(egui::pos2(row.left() + inset, row.top() + 2.0), egui::vec2(w - inset - 8.0, row_h - 4.0)), 7.0, Color32::from_white_alpha(if selected { if in_game { 36 } else { 20 } } else { 12 }));
+                                    let base_inset = if in_game { 10.0 } else { 6.0 };
+                                    let inset = base_inset + 3.0 * (1.0 - st.max(ht));
+                                    child_painter.rect_filled(Rect::from_min_size(egui::pos2(row.left() + inset, row.top() + 2.0), egui::vec2(w - inset - 8.0, row_h - 4.0)), 7.0, Color32::from_white_alpha(alpha_row as u8));
+                                    if st > 0.01 {
+                                        let bar_h = (row_h - 14.0) * st;
+                                        child_painter.rect_filled(Rect::from_min_size(egui::pos2(row.left() + 2.0, cy - bar_h * 0.5), egui::vec2(3.0, bar_h)), 1.5, Color32::from_rgba_unmultiplied(102, 255, 170, (235.0 * st) as u8));
+                                    }
                                 }
                             }
-                            let icon_rect = if compact { Rect::from_center_size(row.center(), egui::vec2(24.0, 24.0)) } else { Rect::from_min_size(egui::pos2(origin.x + 23.0, cy - 10.0), egui::vec2(20.0, 20.0)) };
+                            let icon_rect = if compact { Rect::from_center_size(row.center(), egui::vec2(24.0, 24.0)) } else { Rect::from_center_size(egui::pos2(origin.x + 33.0 + 2.0 * ht, cy), egui::vec2(20.0 + 1.4 * ht, 20.0 + 1.4 * ht)) };
                             let tex = game.steam_app_id.and_then(|id| app.art.icon(id).or_else(|| app.art.row(id)));
                             if let Some(tid) = tex {
                                 egui::Image::new(egui::load::SizedTexture::new(tid, icon_rect.size()))

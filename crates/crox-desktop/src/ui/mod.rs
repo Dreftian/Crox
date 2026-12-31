@@ -19,7 +19,7 @@ use std::sync::Arc;
 use crox_core::theme::ThemePalette;
 use egui::{
     Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Galley, Margin,
-    Painter, RichText, Stroke, Ui, Vec2,
+    Painter, Pos2, Rect, RichText, Stroke, Ui, Vec2,
 };
 
 pub const FONT_UI: &str = "crox_ui";
@@ -113,6 +113,23 @@ pub fn truncated_galley(painter: &Painter, text: &str, font: FontId, color: Colo
 
 pub fn col(rgb: [u8; 3]) -> Color32 {
     Color32::from_rgb(rgb[0], rgb[1], rgb[2])
+}
+
+/// Shared motion primitives. Every call takes the user's "Efectos y animaciones"
+/// / "Reducir movimiento" preference into account, so duration is zero when
+/// motion is disabled and the result is still deterministic.
+pub fn ease_out_cubic(t: f32) -> f32 { 1.0 - (1.0 - t.clamp(0.0, 1.0)).powi(3) }
+
+pub fn hover_progress(ctx: &egui::Context, id: egui::Id, hovered: bool, motion: bool) -> f32 {
+    ctx.animate_bool_with_time(id, hovered, if motion { 0.16 } else { 0.0 })
+}
+
+/// Subtle Wand-like card hover: lifts a few pixels toward the cursor and
+/// scales about the centre while keeping the hit rectangle untouched.
+pub fn hover_rect(rect: Rect, t: f32, lift: f32, grow: f32) -> Rect {
+    let e = ease_out_cubic(t);
+    let size = rect.size() * (1.0 + grow * e);
+    Rect::from_center_size(Pos2::new(rect.center().x, rect.center().y - lift * e), size)
 }
 
 pub fn card<R>(ui: &mut Ui, p: &ThemePalette, add_contents: impl FnOnce(&mut Ui) -> R) -> egui::InnerResponse<R> {

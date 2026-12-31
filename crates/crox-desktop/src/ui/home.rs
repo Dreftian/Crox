@@ -1,7 +1,7 @@
 use egui::{Align2, Color32, CornerRadius, CursorIcon, Painter, Rect, Sense, Vec2};
 
 use crate::app::{CroxApp, LibraryFilter, Route};
-use crate::ui::{col, fid, FONT_BOLD, FONT_EXTRA, FONT_SEMI};
+use crate::ui::{col, ease_out_cubic, fid, hover_progress, hover_rect, FONT_BOLD, FONT_EXTRA, FONT_SEMI};
 
 const HERO_W: f32 = 442.0;
 const HERO_H: f32 = 248.0;
@@ -132,10 +132,13 @@ fn hero_title_row(app: &mut CroxApp, ui: &mut egui::Ui, m: &HomeMetrics) {
         Color32::WHITE,
         max_title_w,
     );
+    // The title fades/slides in while the carousel glides to the selected hero.
+    let title_t = app.hero_anim_started.map(|s| ease_out_cubic(s.elapsed().as_secs_f32() / 0.22)).unwrap_or(1.0);
+    let title_col = Color32::from_white_alpha((255.0 * (0.35 + 0.65 * title_t)) as u8);
     painter.galley(
-        egui::pos2(rect.left() + m.margin, cy + 0.7 - title.size().y * 0.5),
+        egui::pos2(rect.left() + m.margin - 8.0 * (1.0 - title_t), cy + 0.7 - title.size().y * 0.5),
         title,
-        Color32::WHITE,
+        title_col,
     );
 
     let acy = cy + 4.0;
@@ -144,8 +147,10 @@ fn hero_title_row(app: &mut CroxApp, ui: &mut egui::Ui, m: &HomeMetrics) {
     for (center, is_left) in [(left_c, true), (right_c, false)] {
         let btn = Rect::from_center_size(center, egui::vec2(28.0, 28.0));
         let resp = ui.interact(btn, ui.id().with(("home_hero_arrow", is_left)), Sense::click());
-        let bg = if resp.hovered() { col([85, 89, 96]) } else { col([65, 69, 75]) };
-        painter.circle_filled(center, 14.0, bg);
+        let ht = hover_progress(ui.ctx(), resp.id.with("h"), resp.hovered(), app.motion_enabled());
+        let bg = col([(65.0 + 22.0 * ht) as u8, (69.0 + 22.0 * ht) as u8, (75.0 + 22.0 * ht) as u8]);
+        if ht > 0.01 { painter.circle_stroke(center, 14.0 + 2.6 * ht, egui::Stroke::new(1.2_f32, Color32::from_rgba_unmultiplied(78, 255, 156, (110.0 * ht) as u8))); }
+        painter.circle_filled(center, 14.0 + 1.2 * ht, bg);
         let s = egui::Stroke::new(2.0_f32, Color32::WHITE);
         let pts = if is_left {
             vec![egui::pos2(center.x + 2.4, acy - 4.0), egui::pos2(center.x - 2.0, acy), egui::pos2(center.x + 2.4, acy + 4.0)]
@@ -208,17 +213,23 @@ fn draw_hero_card(ui: &mut egui::Ui, app: &mut CroxApp, index: usize, w: f32, h:
     let app_id = HERO_APIDS[index];
     let (rect, resp) = ui.allocate_exact_size(egui::vec2(w, h), Sense::click());
     let painter = ui.painter().clone();
-    painter.rect_filled(rect, 16.0, col([41, 45, 51]));
+    let ht = hover_progress(ui.ctx(), resp.id.with("h"), resp.hovered(), app.motion_enabled());
+    let vr = hover_rect(rect, ht, 4.0, 0.012);
+    if ht > 0.01 {
+        painter.rect_filled(rect.expand(2.0 + 2.0 * ht), 18.0, Color32::from_rgba_unmultiplied(66, 245, 150, (24.0 * ht) as u8));
+    }
+    painter.rect_filled(vr, 16.0, col([41, 45, 51]));
     if let Some(tid) = app.art.hero(app_id).or_else(|| app.art.row(app_id)) {
-        egui::Image::new(egui::load::SizedTexture::new(tid, rect.size()))
-            .fit_to_exact_size(rect.size())
+        egui::Image::new(egui::load::SizedTexture::new(tid, vr.size()))
+            .fit_to_exact_size(vr.size())
             .corner_radius(CornerRadius::same(16))
-            .paint_at(ui, rect);
+            .paint_at(ui, vr);
     }
-    if resp.hovered() {
-        painter.rect_filled(rect, 16.0, Color32::from_white_alpha(9));
+    if ht > 0.01 {
+        painter.rect_filled(vr, 16.0, Color32::from_white_alpha((11.0 * ht) as u8));
+        painter.rect_stroke(vr, 16.0, egui::Stroke::new(1.2_f32, Color32::from_rgba_unmultiplied(255, 255, 255, (60.0 * ht) as u8)), egui::StrokeKind::Inside);
     }
-    if let Some(label) = HERO_BADGES[index] { draw_hero_badge(&painter, rect, label); }
+    if let Some(label) = HERO_BADGES[index] { draw_hero_badge(&painter, vr, label); }
     if resp.on_hover_cursor(CursorIcon::PointingHand).clicked() {
         app.open_store_or_game(app_id);
     }
@@ -314,25 +325,34 @@ fn library_row(app: &mut CroxApp, ui: &mut egui::Ui, m: &HomeMetrics) {
 fn draw_library_card(ui: &mut egui::Ui, app: &mut CroxApp, card: &LibraryCard, w: f32, h: f32) {
     let (rect, resp) = ui.allocate_exact_size(egui::vec2(w, h), Sense::click());
     let painter = ui.painter().clone();
+    let ht = hover_progress(ui.ctx(), resp.id.with("h"), resp.hovered(), app.motion_enabled());
+    let vr = hover_rect(rect, ht, 3.0, 0.016);
     let base = col([card.accent[0] / 4 + 28, card.accent[1] / 4 + 30, card.accent[2] / 4 + 34]);
     let radius = (h * 0.106).clamp(8.0, 10.0);
-    painter.rect_filled(rect, radius, base);
+    if ht > 0.01 {
+        let ac = card.accent;
+        painter.rect_filled(rect.expand(1.5 + 1.5 * ht), radius + 1.0, Color32::from_rgba_unmultiplied(ac[0], ac[1], ac[2], (48.0 * ht) as u8));
+    }
+    painter.rect_filled(vr, radius, base);
     let tex = card.steam_app_id.and_then(|id| app.art.row(id)).or_else(|| card.steam_app_id.and_then(|id| app.art.icon(id)));
     if let Some(tid) = tex {
-        egui::Image::new(egui::load::SizedTexture::new(tid, rect.size()))
-            .fit_to_exact_size(rect.size())
+        egui::Image::new(egui::load::SizedTexture::new(tid, vr.size()))
+            .fit_to_exact_size(vr.size())
             .corner_radius(CornerRadius::same(radius as u8))
-            .paint_at(ui, rect);
+            .paint_at(ui, vr);
     } else {
         let accent = col(card.accent);
-        painter.rect_stroke(rect.shrink(1.0), radius, egui::Stroke::new(1.0_f32, accent.gamma_multiply(0.45)), egui::StrokeKind::Inside);
+        painter.rect_stroke(vr.shrink(1.0), radius, egui::Stroke::new(1.0_f32, accent.gamma_multiply(0.45)), egui::StrokeKind::Inside);
         let initial = card.title.chars().next().unwrap_or('?').to_uppercase().collect::<String>();
-        painter.text(rect.left_top() + egui::vec2(14.0, 9.0), Align2::LEFT_TOP, initial, fid(34.0, FONT_EXTRA), accent);
+        painter.text(vr.left_top() + egui::vec2(14.0, 9.0), Align2::LEFT_TOP, initial, fid(34.0, FONT_EXTRA), accent);
         let g = crate::ui::truncated_galley(&painter, &card.title, fid(12.0, FONT_SEMI), Color32::WHITE, (w - 28.0).max(40.0));
-        painter.galley(egui::pos2(rect.left() + 14.0, rect.bottom() - g.size().y - 11.0), g, Color32::WHITE);
-        painter.text(rect.right_top() + egui::vec2(-12.0, 12.0), Align2::RIGHT_TOP, card.platform.as_str(), fid(8.5, FONT_SEMI), col([186, 191, 203]));
+        painter.galley(egui::pos2(vr.left() + 14.0, vr.bottom() - g.size().y - 11.0), g, Color32::WHITE);
+        painter.text(vr.right_top() + egui::vec2(-12.0, 12.0), Align2::RIGHT_TOP, card.platform.as_str(), fid(8.5, FONT_SEMI), col([186, 191, 203]));
     }
-    if resp.hovered() { painter.rect_filled(rect, radius, Color32::from_white_alpha(10)); }
+    if ht > 0.01 {
+        painter.rect_filled(vr, radius, Color32::from_white_alpha((12.0 * ht) as u8));
+        painter.rect_stroke(vr, radius, egui::Stroke::new(1.2_f32, Color32::from_rgba_unmultiplied(255, 255, 255, (95.0 * ht) as u8)), egui::StrokeKind::Inside);
+    }
     if resp.on_hover_cursor(CursorIcon::PointingHand).clicked() {
         app.navigate(Route::Game(card.id.clone()));
     }
@@ -341,19 +361,25 @@ fn draw_library_card(ui: &mut egui::Ui, app: &mut CroxApp, card: &LibraryCard, w
 fn draw_row_card(ui: &mut egui::Ui, app: &mut CroxApp, app_id: u32, trophy: bool, w: f32, h: f32) {
     let (rect, resp) = ui.allocate_exact_size(egui::vec2(w, h), Sense::click());
     let painter = ui.painter().clone();
+    let ht = hover_progress(ui.ctx(), resp.id.with("h"), resp.hovered(), app.motion_enabled());
+    let vr = hover_rect(rect, ht, 3.0, 0.016);
     let radius = (h * 0.106).clamp(8.0, 10.0);
-    painter.rect_filled(rect, radius, col([45, 49, 56]));
+    if ht > 0.01 { painter.rect_filled(rect.expand(1.5 + 1.5 * ht), radius + 1.0, Color32::from_rgba_unmultiplied(125, 211, 252, (42.0 * ht) as u8)); }
+    painter.rect_filled(vr, radius, col([45, 49, 56]));
     if let Some(tid) = app.art.row(app_id) {
-        egui::Image::new(egui::load::SizedTexture::new(tid, rect.size()))
-            .fit_to_exact_size(rect.size())
+        egui::Image::new(egui::load::SizedTexture::new(tid, vr.size()))
+            .fit_to_exact_size(vr.size())
             .corner_radius(CornerRadius::same(radius as u8))
-            .paint_at(ui, rect);
+            .paint_at(ui, vr);
     } else {
         let title = crate::ui::truncated_galley(&painter, title_for_appid(app_id), fid(12.0, FONT_SEMI), Color32::WHITE, (w - 20.0).max(40.0));
-        painter.galley(egui::pos2(rect.center().x - title.size().x * 0.5, rect.center().y - title.size().y * 0.5), title, Color32::WHITE);
+        painter.galley(egui::pos2(vr.center().x - title.size().x * 0.5, vr.center().y - title.size().y * 0.5), title, Color32::WHITE);
     }
-    if resp.hovered() { painter.rect_filled(rect, radius, Color32::from_white_alpha(10)); }
-    if trophy { draw_trophy_badge(&painter, rect); }
+    if ht > 0.01 {
+        painter.rect_filled(vr, radius, Color32::from_white_alpha((12.0 * ht) as u8));
+        painter.rect_stroke(vr, radius, egui::Stroke::new(1.2_f32, Color32::from_rgba_unmultiplied(255, 255, 255, (95.0 * ht) as u8)), egui::StrokeKind::Inside);
+    }
+    if trophy { draw_trophy_badge(&painter, vr); }
     if resp.on_hover_cursor(CursorIcon::PointingHand).clicked() {
         app.open_store_or_game(app_id);
     }
@@ -399,16 +425,22 @@ fn explore_row(app: &mut CroxApp, ui: &mut egui::Ui, m: &HomeMetrics) {
                     if i > 0 { ui.add_space(12.0); }
                     let (rect, resp) = ui.allocate_exact_size(egui::vec2(tw, th), Sense::click());
                     let p = ui.painter().clone();
-                    p.rect_filled(rect, 14.0, col([36, 40, 46]));
+                    let ht = hover_progress(ui.ctx(), resp.id.with("h"), resp.hovered(), app.motion_enabled());
+                    let vr = hover_rect(rect, ht, 2.0, 0.022);
+                    if ht > 0.01 { p.rect_filled(rect.expand(1.0 + 2.0 * ht), 15.0, Color32::from_rgba_unmultiplied(125, 211, 252, (38.0 * ht) as u8)); }
+                    p.rect_filled(vr, 14.0, col([36, 40, 46]));
                     if let Some(tid) = app.art.row(*app_id) {
                         let uv = cover_uv(396.0, 188.0, tw, th);
-                        egui::Image::new(egui::load::SizedTexture::new(tid, rect.size()))
+                        egui::Image::new(egui::load::SizedTexture::new(tid, vr.size()))
                             .uv(uv)
-                            .fit_to_exact_size(rect.size())
+                            .fit_to_exact_size(vr.size())
                             .corner_radius(CornerRadius::same(14))
-                            .paint_at(ui, rect);
+                            .paint_at(ui, vr);
                     }
-                    if resp.hovered() { p.rect_filled(rect, 14.0, Color32::from_white_alpha(12)); }
+                    if ht > 0.01 {
+                        p.rect_filled(vr, 14.0, Color32::from_white_alpha((12.0 * ht) as u8));
+                        p.rect_stroke(vr, 14.0, egui::Stroke::new(1.1_f32, Color32::from_rgba_unmultiplied(255, 255, 255, (75.0 * ht) as u8)), egui::StrokeKind::Inside);
+                    }
                     if resp.on_hover_cursor(CursorIcon::PointingHand).clicked() { app.open_store_or_game(*app_id); }
                 }
                 ui.add_space(m.margin);
@@ -433,19 +465,22 @@ fn highlights_row(app: &mut CroxApp, ui: &mut egui::Ui, m: &HomeMetrics) {
                     let (rect, resp) = ui.allocate_exact_size(egui::vec2(hw, hh + 50.0), Sense::click());
                     let img = Rect::from_min_size(rect.min, egui::vec2(hw, hh));
                     let p = ui.painter().clone();
-                    p.rect_filled(img, 12.0, col([36, 40, 46]));
+                    let ht = hover_progress(ui.ctx(), resp.id.with("h"), resp.hovered(), app.motion_enabled());
+                    let vr = hover_rect(img, ht, 3.0, 0.018);
+                    if ht > 0.01 { p.rect_filled(img.expand(1.0 + 2.0 * ht), 13.0, Color32::from_rgba_unmultiplied(255, 255, 255, (24.0 * ht) as u8)); }
+                    p.rect_filled(vr, 12.0, col([36, 40, 46]));
                     if let Some(tid) = app.art.highlight(i) {
-                        egui::Image::new(egui::load::SizedTexture::new(tid, img.size()))
-                            .fit_to_exact_size(img.size())
+                        egui::Image::new(egui::load::SizedTexture::new(tid, vr.size()))
+                            .fit_to_exact_size(vr.size())
                             .corner_radius(CornerRadius::same(12))
-                            .paint_at(ui, img);
+                            .paint_at(ui, vr);
                     }
-                    let play = img.center();
-                    p.circle_filled(play, 22.0, Color32::from_rgba_unmultiplied(32, 36, 42, 180));
-                    p.circle_stroke(play, 22.0, egui::Stroke::new(1.0_f32, Color32::from_white_alpha(40)));
+                    let play = vr.center();
+                    p.circle_filled(play, 22.0 + 1.5 * ht, Color32::from_rgba_unmultiplied(32, 36, 42, 180));
+                    p.circle_stroke(play, 22.0 + 1.5 * ht, egui::Stroke::new(1.2_f32, Color32::from_white_alpha((40.0 + 120.0 * ht) as u8)));
                     let tri = vec![egui::pos2(play.x - 4.5, play.y - 8.0), egui::pos2(play.x + 8.0, play.y), egui::pos2(play.x - 4.5, play.y + 8.0)];
                     p.add(egui::Shape::convex_polygon(tri, Color32::WHITE, egui::Stroke::new(0.0_f32, Color32::TRANSPARENT)));
-                    if resp.hovered() { p.rect_filled(img, 12.0, Color32::from_white_alpha(8)); }
+                    if ht > 0.01 { p.rect_filled(vr, 12.0, Color32::from_white_alpha((9.0 * ht) as u8)); }
                     let tg = crate::ui::truncated_galley(&p, title, fid(14.5, FONT_BOLD), Color32::WHITE, hw - 4.0);
                     p.galley(egui::pos2(img.left(), img.bottom() + 9.0), tg, Color32::WHITE);
                     p.text(egui::pos2(img.left() + 1.0, img.bottom() + 34.0), Align2::LEFT_CENTER, *tag, fid(10.5, FONT_SEMI), col([156, 162, 174]));

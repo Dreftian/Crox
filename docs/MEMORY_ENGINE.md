@@ -1,4 +1,4 @@
-> **Nota 1.10.0:** Sin Recargar usa la primera coincidencia del AOB (RVA 0x3134BD); 0x313585 era una copia secundaria. Puntos de Habilidad Ilimitados ya no usa hook: congela `[0x117D120, 0xC1D8]` (u32) en 9.999.999. Quedan 3 hooks x86 (Sin Recargar, Objetos ilimitados en 0x5951AA, Matar Rápido en 0x42AFD3) y 4 operaciones de datos; ver README y la tarjeta amarilla «i» de cada mod.
+> **Nota 1.10.1:** Sin Recargar usa el RVA **0x313585**, retorno normal de la función B de gasto de munición (llamada desde 0x714FC0-0x714FD7). En 1.10.0 se cambió por error a 0x3134BD, que pertenece a otra función (A, 0x313430) y no arreglaba el disparo; 1.10.1 lo revierte. Puntos de Habilidad Ilimitados ya no usa hook: congela `[0x117D120, 0xC1D8]` (u32) en 9.999.999. Quedan 3 hooks x86 (Sin Recargar en 0x313585, Objetos ilimitados en 0x5951AA, Matar Rápido en 0x42AFD3) y 4 operaciones de datos; ver README y la tarjeta amarilla «i» de cada mod.
 
 # Motor de memoria real — Crox 1.5.0
 

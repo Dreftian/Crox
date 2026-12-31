@@ -1,29 +1,29 @@
-# Crox 1.10.0
+# Crox 1.10.1
 
 **Tus juegos. Tus mods. Sin límites.**  
 Aplicación de escritorio nativa para Windows escrita en **Rust** (egui/eframe), con una landing web en **React + JSX** y una página **Crox Pro** original. Inspirada en la experiencia de usuario de Wand 12.82.0, sin Electron ni dependencias de su backend.
 
-[![Release](https://img.shields.io/badge/release-v1.10.0-39d8d9)](https://github.com/Dreftian/Crox/releases/tag/v1.10.0)
+[![Release](https://img.shields.io/badge/release-v1.10.1-39d8d9)](https://github.com/Dreftian/Crox/releases/tag/v1.10.1)
 [![Rust](https://img.shields.io/badge/Rust-1.85%2B%20%7C%20Windows%20x64-ea5b1c)](https://github.com/Dreftian/Crox)
 [![Tests](https://img.shields.io/badge/tests-33%20passing-34d399)](https://github.com/Dreftian/Crox/actions)
 [![License](https://img.shields.io/badge/license-MIT-7c5cff)](LICENSE)
 
 - **Repositorio:** https://github.com/Dreftian/Crox
 - **Landing (GitHub Pages):** https://dreftian.github.io/Crox/
-- **Instalador:** [Crox-Setup-1.10.0.exe](https://github.com/Dreftian/Crox/releases/download/v1.9.1/Crox-Setup-1.10.0.exe) — tamaños y SHA-256 exactos en la página de la release
-- **ZIP portable:** [Crox-1.10.0-portable-win64.zip](https://github.com/Dreftian/Crox/releases/download/v1.9.1/Crox-1.10.0-portable-win64.zip)
+- **Instalador:** [Crox-Setup-1.10.1.exe](https://github.com/Dreftian/Crox/releases/download/v1.10.1/Crox-Setup-1.10.1.exe) — tamaños y SHA-256 exactos en la página de la release
+- **ZIP portable:** [Crox-1.10.1-portable-win64.zip](https://github.com/Dreftian/Crox/releases/download/v1.10.1/Crox-1.10.1-portable-win64.zip)
 
-> ### Estado real del motor en Crox 1.10.0 (leer primero)
+> ### Estado real del motor en Crox 1.10.1 (leer primero)
 > Crox tiene un motor nativo en Rust con escrituras verificadas, hooks inline x86 propios y Lua 5.4 embebido. En **Resident Evil Revelations 2 (Steam v5.00, x86)** hay **7 de 8 controles habilitados**:
 > - **Datos congelados/verificados en memoria (4):** Salud ilimitada (`jjd84fso`; prueba de 540→1000 y reposición tras daño), BP ilimitados (`btiie89b`, 9.999.999), Oro ilimitado (`9qhqe2ql`, 9.999.999) y **Puntos de Habilidad ilimitados (`7huorm9n`, pRaidBase+0xC1D8: 20→9.999.999 en la sesión real; antes usaba un hook de lectura que no funcionaba)**.
-> - **Hooks inline x86 propios (3):** Sin Recargar (`9qtu0axl`, **RVA 0x3134BD**, primera copia del AOB; 1.9.1 parcheaba por error una copia secundaria en 0x313585), Objetos ilimitados (`7ce0se0e`, RVA 0x5951AA, lógica equivalente a la tabla pública para hierbas, torniquetes, desinfectante, subarmas y bolsa de munición) y Matar Rápido (`l79xdb9y`, RVA 0x42AFD3, daño 100.000; confirmado por el usuario en partida y con escritura de pila corregida en 1.8.1). Los tres validan bytes originales, instalan, releen y restauran; la instalación/rollback está verificada. El efecto de Sin Recargar y Objetos ilimitados se comprueba al usarlos en una partida cargada; si algo no se comporta como esperas, abre el icono amarillo «i» para ver exactamente qué cambia.
+> - **Hooks inline x86 propios (3):** Sin Recargar (`9qtu0axl`, **RVA 0x313585**, retorno normal de la función de gasto de munición llamada desde 0x714fc0; en 1.10.1 se revirtió el cambio erróneo de 1.10.0 a 0x3134BD), Objetos ilimitados (`7ce0se0e`, RVA 0x5951AA, lógica equivalente a la tabla pública para hierbas, torniquetes, desinfectante, subarmas y bolsa de munición) y Matar Rápido (`l79xdb9y`, RVA 0x42AFD3, daño 100.000; confirmado por el usuario en partida y con escritura de pila corregida en 1.8.1). Los tres validan bytes originales, instalan, releen y restauran; la instalación/rollback está verificada. El efecto de Sin Recargar y Objetos ilimitados se comprueba al usarlos en una partida cargada; si algo no se comporta como esperas, abre el icono amarillo «i» para ver exactamente qué cambia.
 > - **Sigue bloqueado (1):** Mega XP (no hay perfil verificado). **Los otros 12 juegos con trainer (392 controles) son solo metadatos**: la UI rechaza activarlos.
 > - **Icono amarillo de información:** en cada mod de la ficha, pulsa el círculo `i` (o pasa el cursor) para abrir una tarjeta con qué hace, su estado, atajo, rango/paso si es numérico y si el motor lo admite en tu versión. Los textos son propios y describen el motor real de Crox.
 >
 > Crox **no usa DLL empaquetadas de Wand/WeMod, no elude autenticación ni pagos y no inyecta una DLL en el juego**. Crox Pro es una demostración local sin cobros. La consola Lua está integrada (perfil → Scripts Lua) y limita cada ejecución a 3 s.
 
-## Novedades de Crox 1.10.0 — mods revisados e información emergente
-- **Corregido Sin Recargar:** el hook ahora se instala en la primera coincidencia del patrón público de escritura del cargador (RVA 0x3134BD). El análisis en vivo de la sesión del usuario mostró que 0x313585 era una copia secundaria de retorno y no la ruta habitual.
+## Novedades de Crox 1.10.1 — mods revisados e información emergente
+- **1.10.1 — corregido el sitio de Sin Recargar (revertido a 0x313585):** en 1.10.0 se cambió por error a 0x3134BD, la salida de la función A (0x313430, llamada desde 0x71517D/0x715192), que no es la ruta de disparo. El desensamblado en vivo muestra que la función B (0x3134E0) se llama desde 0x714FC0-0x714FD7 dentro del gasto de munición (`call 0x6fb130`, resta `ebx`, llama a B con el cargador de `[esi+7380]`); su retorno normal es 0x313585 y coincide con el AOB público `89 47 0C 5F 5E 59 C2 08 00 CC CC 53`. Crox 1.10.1 instala de nuevo el hook en **RVA 0x313585**; la salida alternativa 0x31356D no se toca. Prueba unitaria añadida para evitar la regresión.
 - **Corregido Puntos de Habilidad Ilimitados:** se retiró el hook de lectura de 0x605CFF y se sustituyó por una escritura de datos verificada sobre `[0x117D120]+0xC1D8` (SP de la tabla pública) con valor 9.999.999. En PID 548 se observó 20→9999999 y la UI confirmó «memoria escrita y verificada».
 - **Objetos ilimitados:** se confirmó que el RVA 0x5951AA es `itemReadOnUse-c` (patrón localizado en vivo en 0x9951B6, hook 12 bytes antes); el stub se contrastó línea a línea con la lógica pública de reposición de consumibles. El RVA 0x42AFD3 de Matar Rápido sigue confirmado en partida por el usuario.
 - **Tarjeta de información del mod:** el badge circular amarillo con «i» ahora es un botón. Abre «Información del mod» con descripción, tipo de control, estado ON/OFF, atajo, rango/paso y disponibilidad real del motor; se cierra con Cerrar, Escape o clic fuera. Enlaces a la captura en [docs/capturas/crox-v1.10-info-mod.png](docs/capturas/crox-v1.10-info-mod.png).
@@ -110,14 +110,14 @@ Comparativas en vivo Wand 12.82.0 vs Crox: [mods de RE Requiem](docs/comparativa
 - **BP ilimitados** (btiie89b): [0x117D120, 0xE88], i32 → 9.999.999.
 - **Oro ilimitado** (9qhqe2ql): [0x117D120, 0xBA08], i64 → 9.999.999.
 
-### 3. Hooks inline x86 (instalación y rollback verificados; 1.10.0)
+### 3. Hooks inline x86 (instalación y rollback verificados; 1.10.1)
 | Mod | ID | RVA | Bytes originales esperados |
 |---|---|---|---:|
-| Sin Recargar | 9qtu0axl | 0x3134BD | 5 B: 89 47 0C 5F 5E |
+| Sin Recargar | 9qtu0axl | 0x313585 | 5 B: 89 47 0C 5F 5E |
 | Objetos ilimitados | 7ce0se0e | 0x5951AA | 5 B: 83 C4 04 84 C0 |
 | Matar Rápido | l79xdb9y | 0x42AFD3 | 7 B: F3 0F 2C C0 01 43 04 |
 
-**Datos (1.10.0):** Puntos de Habilidad Ilimitados `7huorm9n`: `[0x117D120, 0xC1D8]`, u32 congelado en 9.999.999 (sin hook de código). La receta `HookKind::SkillPoints` permanece solo como código histórico de stub no incluido en el perfil.
+**Datos (1.10.1):** Puntos de Habilidad Ilimitados `7huorm9n`: `[0x117D120, 0xC1D8]`, u32 congelado en 9.999.999 (sin hook de código). La receta `HookKind::SkillPoints` permanece solo como código histórico de stub no incluido en el perfil.
 
 Cada receta valida los bytes originales antes de tocar nada, crea un stub ejecutable propio con la lógica del mod y el retorno al flujo original, escribe un salto E9 rel32 + relleno, relee para verificar y revierte si algo falla. Los stubs son código propio generados por Crox, no código extraído de Wand/WeMod. Diseño, límites y riesgos: **[docs/MEMORY_ENGINE.md](docs/MEMORY_ENGINE.md)**.
 
@@ -214,10 +214,10 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Installer
 
 QA visual: CROX_WINDOW_SIZE=480x640 o --size=480x640; CROX_PRO_SCROLL=<px>; CROX_SPLASH_MS=<ms>; CROX_SKIP_SPLASH=1. Landing: cd web; npm install; npm run build; npm run preview. CI: .github/workflows/ci.yml; Pages: .github/workflows/pages.yml.
 
-## Validación acumulada (1.7–1.10.0)
+## Validación acumulada (1.7–1.10.1)
 
-- **Auditoría 1.10.0 sobre la partida real del usuario (rerev2.exe PID 548, Claire en juego):** Crox detectó una sesión antigua con 6/8 activos; al pulsar Detener se verificó que los bytes en 0x313585, 0x42AFD3, 0x605CFF y 0x5951AA volvían a ser los originales. Con el build nuevo se conectó el motor (7 mods verificados) y se activaron Sin Recargar, Objetos ilimitados y Puntos de Habilidad: 3/8 activos, bytes parcheados en 0x3134BD y 0x5951AA (0x313585 y 0x605CFF intactos), SP en pRaidBase+0xC1D8 = 9.999.999 (antes 20), BP 9.999.999 y Oro 9.999.999, con proceso vivo. La comprobación del efecto de disparo/consumo queda en manos de una partida cargada; Matar Rápido ya fue confirmado por el usuario. La consola integrada y el límite de 3 s se validaron también desde la UI instalada 1.9.1 (bucle infinito cortado con error legible).
-- **34 tests pasan (12 core + 16 process + 6 desktop), 2 live ignorados; 0 warnings.** En 1.9.1 se añadió `infinite_loop_is_stopped_by_deadline`: `while true do end` con plazo de 120 ms se detiene en <2 s y `return 7 * 6` sigue devolviendo 42. Además, la consola integrada ejecutó `return 21 * 2` → 42 en sandbox y `crox.base()` → 4194304 contra el PID 548 real; la lectura de salud desde el menú principal devolvió el error honesto de puntero nulo. Las pruebas unitarias cubren parseo AOB, recetas y stubs de hooks, perfil y runtime, y la suite de UI/core.
+- **Auditoría 1.10.1 sobre la partida real del usuario (rerev2.exe PID 548, Claire en juego):** Crox 1.9.1 tenía 6/8 activos; al pulsar Detener se verificó que los bytes en 0x313585, 0x42AFD3, 0x605CFF y 0x5951AA volvían a ser los originales. Con el build 1.10.0 se conectó el motor (7 mods verificados) y se activaron Sin Recargar, Objetos ilimitados y Puntos de Habilidad: 3/8 activos, bytes parcheados en 0x3134BD y 0x5951AA (0x313585 y 0x605CFF intactos), SP en pRaidBase+0xC1D8 = 9.999.999 (antes 20), BP 9.999.999 y Oro 9.999.999. El desensamblado posterior en vivo demostró que 0x3134BD no es la ruta de disparo; 1.10.1 reinstala Sin Recargar en 0x313585 y vuelve a validar instalación, bytes y rollback sobre PID 548. La confirmación de disparo/consumibles en partida sigue pendiente de prueba del usuario; Matar Rápido ya fue confirmado por el usuario. La consola integrada y el límite de 3 s se validaron también desde la UI instalada 1.9.1 (bucle infinito cortado con error legible).
+- **34 tests pasan (12 core + 16 process + 6 desktop), 2 live ignorados; 0 warnings.** La prueba `re2_has_three_audited_hooks` incluye ahora la aserción de regresión del RVA 0x313585. En 1.9.1 se añadió `infinite_loop_is_stopped_by_deadline`: `while true do end` con plazo de 120 ms se detiene en <2 s y `return 7 * 6` sigue devolviendo 42. Además, la consola integrada ejecutó `return 21 * 2` → 42 en sandbox y `crox.base()` → 4194304 contra el PID 548 real; la lectura de salud desde el menú principal devolvió el error honesto de puntero nulo. Las pruebas unitarias cubren parseo AOB, recetas y stubs de hooks, perfil y runtime, y la suite de UI/core.
 - **Lua 5.4 real (PID 548 de rerev2.exe, Steam v5.00):** live_lua leyó el encabezado del módulo → MZ=9460301 (0x00905A4D little-endian), crox.base=0x400000; el CLI de ejemplo ejecutó scripts/sonda_base.lua con salida correcta. Proceso 548 siguió Responding.
 - **Hooks x86 reales (PID 548):** live_hooks --ignored conectó el runtime (7 mods con parche o hook verificado en memoria), activó los 4 hooks, verificó sus bytes parcheados y luego los desactivó verificando la restauración de los bytes originales; 0 activos al final y proceso Responding.
 - **Prueba de interfaz 1.7.0 en debug (1440×825):** con RE2 PID 548 abierto, Jugar mostró «Motor real conectado… PID 548 · 7 mods con parche o hook verificado en memoria». Se activaron los 4 hooks desde la UI (Sin Recargar F2, Objetos ilimitados F3, Matar Rápido F4, Puntos de Habilidad F7) → 4/8 activos, «Motor real · PID 548 · 4 parche(s) activo(s)» y toast de hook instalado/verificado. **Detener** desinstaló los hooks: 0/8 activos, sesión guardada, PID 548 Responding=True con 66 hilos. Captura: [crox-v1.7-motor-hooks.png](docs/capturas/crox-v1.7-motor-hooks.png).

@@ -19,7 +19,7 @@ pub struct HookRecipe {
 pub enum HookKind { NoReload, UnlimitedItems, FastKill, SkillPoints }
 
 pub const RE2_HOOKS: &[HookRecipe] = &[
-    HookRecipe { mod_id: "9qtu0axl", label: "Sin Recargar", rva: 0x3134bd, overwrite_len: 5,
+    HookRecipe { mod_id: "9qtu0axl", label: "Sin Recargar", rva: 0x313585, overwrite_len: 5,
         expected: &[0x89, 0x47, 0x0C, 0x5F, 0x5E], kind: HookKind::NoReload },
     HookRecipe { mod_id: "7ce0se0e", label: "Objetos ilimitados", rva: 0x5951AA, overwrite_len: 5,
         expected: &[0x83, 0xC4, 0x04, 0x84, 0xC0], kind: HookKind::UnlimitedItems },
@@ -227,6 +227,11 @@ mod tests {
         for r in RE2_HOOKS { assert_eq!(r.expected.len(), r.overwrite_len); assert!(recipe_for(r.mod_id).is_some()); }
         assert!(recipe_for("jjd84fso").is_none());
         assert!(recipe_for("7huorm9n").is_none()); // SP ahora es escritura de datos verificada en runtime.rs
+        // Regresión 1.10.1: el AOB público con sufijo CC CC 53 apunta a la función B (gasto de munición al disparar).
+        // 0x3134BD es la salida de la función A (otra ruta) y no arreglaba «Sin Recargar».
+        let nr = recipe_for("9qtu0axl").expect("NoReload");
+        assert_eq!(nr.rva, 0x313585);
+        assert_eq!(nr.expected, &[0x89, 0x47, 0x0C, 0x5F, 0x5E]);
     }
 
     #[test]

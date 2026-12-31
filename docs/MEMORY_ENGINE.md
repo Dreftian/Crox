@@ -79,3 +79,8 @@ Entorno: Windows, Crox debug/release, `rerev2.exe` PID 20004 abierto por el usua
 - Usar solo en partida offline, con cuenta propia y bajo tu responsabilidad. Escribir memoria puede afectar el guardado o la sincronización de Steam Cloud.
 - No usar en juegos multijugador con anti-cheat. Los offsets son específicos de la build x86 v5.00; Crox valida el tamaño de imagen, pero no garantiza compatibilidad con otras versiones.
 - No se incluyen DLL, trainers empaquetados ni código propietario de Wand/WeMod. La procedencia de los nombres y metadatos de los controles está en [DATA_PROVENANCE.md](DATA_PROVENANCE.md).
+
+
+## Reverificación 2026-12-31 (Crox 1.8.0, PID 548)
+- `live_re2_hooks_install_and_rollback` volvió a pasar contra `rerev2.exe` PID 548 (Steam v5.00 x86): los 4 hooks se instalaron y verificaron bytes uno a uno, y cada uno se restauró a sus bytes originales; `active=0` al final. El proceso siguió Respondiendo con 66 hilos y ~334,6 MB. Sigue pendiente validar su efecto dentro del gameplay.
+- Sonda de solo lectura para Mega XP en el menú principal: `pRaidBase2=[base+0x117ED54]=0x27270060`, `+0x4798=0`, `+0x479C=0`; `pRaidBase` y `pPlayers` también devuelven ceros en sus campos de raid. Los punteros existen, pero sin sesión Raid cargada no hay forma de verificar la semántica de los acumuladores de EXP; Mega XP permanece bloqueado y no se escribió nada.

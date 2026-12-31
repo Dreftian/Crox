@@ -335,3 +335,29 @@ pub fn default_state() -> AppState {
         map_found: Vec::new(),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::starter_mods_for;
+
+    #[test]
+    fn steam_titles_without_trainer_never_get_placeholder_mods() {
+        // Dota 2 (570) and Aniimo (4126040) are installed on the test machine but are not
+        // moddable like Wand: they belong to "Iniciar sin mods", with zero controls.
+        assert!(starter_mods_for("steam-570").is_empty());
+        assert!(starter_mods_for("steam-4126040").is_empty());
+        assert!(starter_mods_for("steam-999999999").is_empty());
+    }
+
+    #[test]
+    fn real_steam_titles_keep_their_wand_dataset() {
+        assert_eq!(starter_mods_for("steam-287290").len(), 8); // RE Revelations 2
+        assert_eq!(starter_mods_for("steam-3764200").len(), 29); // RE Requiem
+        assert_eq!(starter_mods_for("steam-1030840").len(), 7); // Mafia DE
+    }
+
+    #[test]
+    fn custom_non_steam_profiles_keep_local_controls() {
+        assert!(!starter_mods_for("custom-demo").is_empty());
+    }
+}

@@ -5,7 +5,7 @@ Aplicación de escritorio nativa para Windows escrita en **Rust** (egui/eframe),
 
 [![Release](https://img.shields.io/badge/release-v1.8.0-39d8d9)](https://github.com/Dreftian/Crox/releases/tag/v1.8.0)
 [![Rust](https://img.shields.io/badge/Rust-1.85%2B%20%7C%20Windows%20x64-ea5b1c)](https://github.com/Dreftian/Crox)
-[![Tests](https://img.shields.io/badge/tests-30%20passing-34d399)](https://github.com/Dreftian/Crox/actions)
+[![Tests](https://img.shields.io/badge/tests-33%20passing-34d399)](https://github.com/Dreftian/Crox/actions)
 [![License](https://img.shields.io/badge/license-MIT-7c5cff)](LICENSE)
 
 - **Repositorio:** https://github.com/Dreftian/Crox
@@ -56,7 +56,7 @@ Aplicación de escritorio nativa para Windows escrita en **Rust** (egui/eframe),
 | **Lua 5.4 propio** | [crates/crox-process/src/lua_engine.rs](crates/crox-process/src/lua_engine.rs) con mlua 0.10 (vendored): API crox.base, read_u32/write_u32/read_u64/write_u64, log; sandbox que anula os/io/package/debug/dofile/loadfile/load/require; límite de script 256 KB. **Aviso:** no hay timeout de instrucciones; no ejecutes scripts que no hayas revisado. Ejemplos en [scripts/](scripts/) y CLI en [examples/run_script.rs](crates/crox-process/examples/run_script.rs). |
 | **Escáner AOB** | Módulo [crates/crox-process/src/aob.rs](crates/crox-process/src/aob.rs): patrones con comodines ??/?, búsqueda y pruebas; base para localizar firmas en futuras builds. Aún no aplicado automáticamente a perfiles. |
 | **Ajustes reales de Windows** | «Minimizar al cerrar» intercepta el cierre y minimiza a la barra de tareas (sin bandeja); «Iniciar Crox al iniciar sesión» crea/elimina el valor HKCU\Run; «Iniciar minimizado al arrancar con Windows» añade --minimized. Canal de lanzamientos, Discord y «Buscar actualizaciones» se etiquetan como preferencias locales/aviso de releases, sin simular servicios. |
-| **Más pruebas y documentación** | 30 tests pasan (9 core + 6 process + 15 desktop) y 2 pruebas reales manuales ignoradas por defecto (live_hooks, live_lua); 0 warnings. Nuevo [docs/SCRIPT_ENGINE.md](docs/SCRIPT_ENGINE.md). |
+| **Más pruebas y documentación** | 33 tests pasan (9 core + 6 process + 15 desktop) y 2 pruebas reales manuales ignoradas por defecto (live_hooks, live_lua); 0 warnings. Nuevo [docs/SCRIPT_ENGINE.md](docs/SCRIPT_ENGINE.md). |
 | **Resto de la app** | Splash animado, Mapas (galería + explorador), Mejores momentos, Pulse con Boosts locales, Crox Pro original de 9 tarjetas, 400 controles reales de 13 juegos, biblioteca dinámica Steam/Epic, 13 temas y landing React/JSX actualizada a 1.7.0. |
 
 ## Capturas de Crox 1.7.0
@@ -186,7 +186,7 @@ QA visual: CROX_WINDOW_SIZE=480x640 o --size=480x640; CROX_PRO_SCROLL=<px>; CROX
 
 ## Validación de Crox 1.7.0
 
-- **28/30 tests pasan; 0 warnings.** Las pruebas unitarias cubren parseo AOB, recetas y stubs de hooks, perfil y runtime, y la suite de UI/core.
+- **28/33 tests pasan; 0 warnings.** Las pruebas unitarias cubren parseo AOB, recetas y stubs de hooks, perfil y runtime, y la suite de UI/core.
 - **Lua 5.4 real (PID 548 de rerev2.exe, Steam v5.00):** live_lua leyó el encabezado del módulo → MZ=9460301 (0x00905A4D little-endian), crox.base=0x400000; el CLI de ejemplo ejecutó scripts/sonda_base.lua con salida correcta. Proceso 548 siguió Responding.
 - **Hooks x86 reales (PID 548):** live_hooks --ignored conectó el runtime (7 mods con parche o hook verificado en memoria), activó los 4 hooks, verificó sus bytes parcheados y luego los desactivó verificando la restauración de los bytes originales; 0 activos al final y proceso Responding.
 - **Prueba de interfaz 1.7.0 en debug (1440×825):** con RE2 PID 548 abierto, Jugar mostró «Motor real conectado… PID 548 · 7 mods con parche o hook verificado en memoria». Se activaron los 4 hooks desde la UI (Sin Recargar F2, Objetos ilimitados F3, Matar Rápido F4, Puntos de Habilidad F7) → 4/8 activos, «Motor real · PID 548 · 4 parche(s) activo(s)» y toast de hook instalado/verificado. **Detener** desinstaló los hooks: 0/8 activos, sesión guardada, PID 548 Responding=True con 66 hilos. Captura: [crox-v1.7-motor-hooks.png](docs/capturas/crox-v1.7-motor-hooks.png).

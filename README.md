@@ -10,8 +10,8 @@ Aplicación de escritorio nativa para Windows escrita en **Rust** (egui/eframe),
 
 - **Repositorio:** https://github.com/Dreftian/Crox
 - **Landing (GitHub Pages):** https://dreftian.github.io/Crox/
-- **Instalador:** [Crox-Setup-1.9.1.exe](https://github.com/Dreftian/Crox/releases/download/v1.7.0/Crox-Setup-1.9.1.exe) — tamaños y SHA-256 exactos en la página de la release
-- **ZIP portable:** [Crox-1.9.1-portable-win64.zip](https://github.com/Dreftian/Crox/releases/download/v1.7.0/Crox-1.9.1-portable-win64.zip)
+- **Instalador:** [Crox-Setup-1.9.1.exe](https://github.com/Dreftian/Crox/releases/download/v1.9.1/Crox-Setup-1.9.1.exe) — tamaños y SHA-256 exactos en la página de la release
+- **ZIP portable:** [Crox-1.9.1-portable-win64.zip](https://github.com/Dreftian/Crox/releases/download/v1.9.1/Crox-1.9.1-portable-win64.zip)
 
 > ### Estado real del motor en Crox 1.7.0 (leer primero)
 > Crox 1.7 añade a su motor nativo en Rust **hooks inline x86 propios** y un **intérprete Lua 5.4 embebido**. En **Resident Evil Revelations 2 (Steam v5.00, x86)** hay **7 de 8 controles habilitados**:
@@ -31,7 +31,7 @@ Aplicación de escritorio nativa para Windows escrita en **Rust** (egui/eframe),
 
 - **Consola Lua 5.4 dentro de la app:** menú de perfil → **Scripts Lua** abre un editor con ejecución, ejemplos y salida. Usa el sandbox ya incluido en `crox-process` (sin `os`, `io`, `package`, `debug`, `load`, `require`; máximo 256 KB) y la tabla `crox` (`base()`, `read_u32/read_u64`, `write_u32/write_u64` con cadenas de punteros verificadas y `log()`).
 - **Modo conectado:** si hay una sesión del motor real activa, los scripts se ejecutan contra el proceso del perfil verificado (RE Revelations 2 v5.00) con relectura de cada escritura. Sin sesión, funciona como sandbox Lua puro. En la validación con PID 548 el script leyó `base=4194304`; la lectura de salud devolvió el error honesto de puntero intermedio nulo porque el proceso estaba en el menú principal (sin etapa cargada).
-- **Límite conocido:** la ejecución corre en el hilo de la interfaz y todavía no tiene timeout de instrucciones; la propia consola avisa «evita bucles infinitos».
+- **Límite de ejecución (1.9.1):** hook de depuración cada 10 000 instrucciones; **3000 ms** por defecto (`CROX_LUA_TIMEOUT_MS`, 50–30000 ms). Un bucle infinito se aborta con «tiempo limite excedido» y el motor queda reutilizable; probado por `infinite_loop_is_stopped_by_deadline` y mostrado en la consola («Límite: 3 s por ejecución»).
 - Captura: [docs/capturas/crox-v1.9-scripts-lua.png](docs/capturas/crox-v1.9-scripts-lua.png).
 
 ## Novedades de Crox 1.8.2 — ajustes visuales y juegos sin mods
@@ -77,8 +77,8 @@ Aplicación de escritorio nativa para Windows escrita en **Rust** (egui/eframe),
 | **Lua 5.4 propio** | [crates/crox-process/src/lua_engine.rs](crates/crox-process/src/lua_engine.rs) con mlua 0.10 (vendored): API crox.base, read_u32/write_u32/read_u64/write_u64, log; sandbox que anula os/io/package/debug/dofile/loadfile/load/require; límite de script 256 KB. **Aviso:** no hay timeout de instrucciones; no ejecutes scripts que no hayas revisado. Ejemplos en [scripts/](scripts/) y CLI en [examples/run_script.rs](crates/crox-process/examples/run_script.rs). |
 | **Escáner AOB** | Módulo [crates/crox-process/src/aob.rs](crates/crox-process/src/aob.rs): patrones con comodines ??/?, búsqueda y pruebas; base para localizar firmas en futuras builds. Aún no aplicado automáticamente a perfiles. |
 | **Ajustes reales de Windows** | «Minimizar al cerrar» intercepta el cierre y minimiza a la barra de tareas (sin bandeja); «Iniciar Crox al iniciar sesión» crea/elimina el valor HKCU\Run; «Iniciar minimizado al arrancar con Windows» añade --minimized. Canal de lanzamientos, Discord y «Buscar actualizaciones» se etiquetan como preferencias locales/aviso de releases, sin simular servicios. |
-| **Más pruebas y documentación** | 33 tests pasan (9 core + 6 process + 15 desktop) y 2 pruebas reales manuales ignoradas por defecto (live_hooks, live_lua); 0 warnings. Nuevo [docs/SCRIPT_ENGINE.md](docs/SCRIPT_ENGINE.md). |
-| **Resto de la app** | Splash animado, Mapas (galería + explorador), Mejores momentos, Pulse con Boosts locales, Crox Pro original de 9 tarjetas, 400 controles reales de 13 juegos, biblioteca dinámica Steam/Epic, 13 temas y landing React/JSX actualizada a 1.7.0. |
+| **Más pruebas y documentación** | 34 tests pasan (12 core + 16 process + 6 desktop) y 2 pruebas reales manuales ignoradas por defecto (live_hooks, live_lua); 0 warnings. Nuevo [docs/SCRIPT_ENGINE.md](docs/SCRIPT_ENGINE.md); incluye el test de corte de bucle infinito en Lua. |
+| **Resto de la app** | Splash animado, Mapas (galería + explorador), Mejores momentos, Pulse con Boosts locales, Crox Pro original de 9 tarjetas, 400 controles reales de 13 juegos, biblioteca dinámica Steam/Epic, 13 temas y landing React/JSX actualizada a 1.9.1. |
 
 ## Capturas de Crox 1.7.0
 
@@ -115,7 +115,7 @@ Cada receta valida los bytes originales antes de tocar nada, crea un stub ejecut
 ### 4. Scripting Lua 5.4
 - LuaEngine::new() abre un estado Lua con la API crox; run_for_process(pid, script) carga crox.base con la dirección base del módulo y permite leer/escribir memoria del proceso de forma explícita.
 - Ejemplos: scripts/sonda_base.lua (lee MZ y registra la base), scripts/re2_leer_estado.lua, scripts/re2_fijar_salud.lua, scripts/re2_oro_bp.lua. CLI: cargo run -p crox-process --example run_script -- <pid> scripts/sonda_base.lua.
-- **Límites honestos:** sin editor integrado en la UI, sin timeout de instrucciones, sin sandbox de memoria por script; no hay cargador de addons Lua de Wand ni compatibilidad con sus trainers. La ejecución de scripts es una herramienta para desarrolladores, bajo tu cuenta y riesgo. Detalles y evidencia: **[docs/SCRIPT_ENGINE.md](docs/SCRIPT_ENGINE.md)**.
+- **Límites honestos:** la consola Lua ya está integrada y acotada a 3 s por ejecución; no hay sandbox de memoria por script ni cargador de addons Lua de Wand ni compatibilidad con sus trainers. La tabla `crox` escribe solo con una sesión del motor real activa y verifica cada escritura. La ejecución de scripts es una herramienta para desarrolladores, bajo tu cuenta y riesgo. Detalles y evidencia: **[docs/SCRIPT_ENGINE.md](docs/SCRIPT_ENGINE.md)**.
 
 ## Los 400 controles reales, juego por juego
 
@@ -205,9 +205,9 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Installer
 
 QA visual: CROX_WINDOW_SIZE=480x640 o --size=480x640; CROX_PRO_SCROLL=<px>; CROX_SPLASH_MS=<ms>; CROX_SKIP_SPLASH=1. Landing: cd web; npm install; npm run build; npm run preview. CI: .github/workflows/ci.yml; Pages: .github/workflows/pages.yml.
 
-## Validación de Crox 1.7.0
+## Validación acumulada (1.7–1.9.1)
 
-- **28/33 tests pasan; 0 warnings.** Las pruebas unitarias cubren parseo AOB, recetas y stubs de hooks, perfil y runtime, y la suite de UI/core.
+- **34 tests pasan (12 core + 16 process + 6 desktop), 2 live ignorados; 0 warnings.** En 1.9.1 se añadió `infinite_loop_is_stopped_by_deadline`: `while true do end` con plazo de 120 ms se detiene en <2 s y `return 7 * 6` sigue devolviendo 42. Además, la consola integrada ejecutó `return 21 * 2` → 42 en sandbox y `crox.base()` → 4194304 contra el PID 548 real; la lectura de salud desde el menú principal devolvió el error honesto de puntero nulo. Las pruebas unitarias cubren parseo AOB, recetas y stubs de hooks, perfil y runtime, y la suite de UI/core.
 - **Lua 5.4 real (PID 548 de rerev2.exe, Steam v5.00):** live_lua leyó el encabezado del módulo → MZ=9460301 (0x00905A4D little-endian), crox.base=0x400000; el CLI de ejemplo ejecutó scripts/sonda_base.lua con salida correcta. Proceso 548 siguió Responding.
 - **Hooks x86 reales (PID 548):** live_hooks --ignored conectó el runtime (7 mods con parche o hook verificado en memoria), activó los 4 hooks, verificó sus bytes parcheados y luego los desactivó verificando la restauración de los bytes originales; 0 activos al final y proceso Responding.
 - **Prueba de interfaz 1.7.0 en debug (1440×825):** con RE2 PID 548 abierto, Jugar mostró «Motor real conectado… PID 548 · 7 mods con parche o hook verificado en memoria». Se activaron los 4 hooks desde la UI (Sin Recargar F2, Objetos ilimitados F3, Matar Rápido F4, Puntos de Habilidad F7) → 4/8 activos, «Motor real · PID 548 · 4 parche(s) activo(s)» y toast de hook instalado/verificado. **Detener** desinstaló los hooks: 0/8 activos, sesión guardada, PID 548 Responding=True con 66 hilos. Captura: [crox-v1.7-motor-hooks.png](docs/capturas/crox-v1.7-motor-hooks.png).

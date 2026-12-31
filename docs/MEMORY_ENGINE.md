@@ -88,3 +88,9 @@ Entorno: Windows, Crox debug/release, `rerev2.exe` PID 20004 abierto por el usua
 ## Reverificación 2026-12-31 (Crox 1.8.0, PID 548)
 - `live_re2_hooks_install_and_rollback` volvió a pasar contra `rerev2.exe` PID 548 (Steam v5.00 x86): los 4 hooks se instalaron y verificaron bytes uno a uno, y cada uno se restauró a sus bytes originales; `active=0` al final. El proceso siguió Respondiendo con 66 hilos y ~334,6 MB. Sigue pendiente validar su efecto dentro del gameplay.
 - Sonda de solo lectura para Mega XP en el menú principal: `pRaidBase2=[base+0x117ED54]=0x27270060`, `+0x4798=0`, `+0x479C=0`; `pRaidBase` y `pPlayers` también devuelven ceros en sus campos de raid. Los punteros existen, pero sin sesión Raid cargada no hay forma de verificar la semántica de los acumuladores de EXP; Mega XP permanece bloqueado y no se escribió nada.
+
+
+## Nota 1.12.1 — Objetos ilimitados con tres hooks (2026-12-31)
+- El mod `7ce0se0e` (Objetos ilimitados) instala ahora tres recetas auditadas de la misma tabla pública: `itemReadOnUse-c` RVA 0x5951AA (5 B), `skillChkZeroOnUse` RVA 0x2DEF3F (6 B: cmp [eax+0C],0 / je; devuelve el contador a 2 si no es -1) y `subWeaponWriteOnThrow` RVA 0x3152C8 (5 B: si [edi+5]==1 y eax<1 fuerza eax=1; luego ejecuta los bytes originales mov [edi+0C],eax / test eax,eax).
+- `RE2_HOOKS` tiene 5 recetas (NoReload 0x313585; FastKill 0x42AFD3; y las 3 de Objetos). `recipes_for(mod_id)` devuelve el conjunto; `ActiveMod::Hooks(Vec<InstalledHook>)` instala en bloque y deshace todo si falla una receta. La sonda rellena revisa los tres sitios.
+- Validación viva PID 25304 (RE2 v5.00): `live_hooks` ON/OFF de Objetos ilimitados con «3 hook(s) ... RVA 0x5951AA, 0x2DEF3F, 0x3152C8», rollback y bytes originales confirmados en los tres sitios; proceso Responding=True. Sin confirmación de efecto en partida de habilidades/subarmas.

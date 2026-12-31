@@ -102,7 +102,7 @@ struct Attached {
 #[derive(Debug)]
 enum ActiveMod {
     Data(MemoryOp),
-    Hook(hooks::InstalledHook),
+    Hooks(Vec<hooks::InstalledHook>),
 }
 
 impl NativeRuntime {
@@ -135,9 +135,11 @@ impl NativeRuntime {
         if let Some(a) = self.attached.as_ref() {
             let previous = std::mem::take(&mut self.active);
             for (_, m) in previous {
-                if let ActiveMod::Hook(h) = m {
-                    let _ = hooks::disable(&a.mem, &h);
-                    hooks::release_stub(&a.mem, &h);
+                if let ActiveMod::Hooks(hs) = m {
+                    for h in hs.iter().rev() {
+                        let _ = hooks::disable(&a.mem, h);
+                        hooks::release_stub(&a.mem, h);
+                    }
                 }
             }
         }
@@ -183,15 +185,18 @@ impl NativeRuntime {
         let key = (steam_app_id, mod_id.to_string());
         if !enabled {
             if let Some(active) = self.active.remove(&key) {
-                if let ActiveMod::Hook(h) = active {
+                if let ActiveMod::Hooks(hs) = active {
                     let Some(a) = self.attached.as_ref() else { return Err("No hay sesión conectada para restaurar el hook.".into()); };
-                    if let Err(e) = hooks::disable(&a.mem, &h) {
-                        self.active.insert(key, ActiveMod::Hook(h));
-                        return Err(e);
+                    for h in hs.iter().rev() {
+                        if let Err(e) = hooks::disable(&a.mem, h) {
+                            // Devolvemos la entrada a la sesión: un siguiente intento puede restaurar el resto.
+                            self.active.insert(key, ActiveMod::Hooks(hs));
+                            return Err(e);
+                        }
                     }
-                    hooks::release_stub(&a.mem, &h);
+                    for h in &hs { hooks::release_stub(&a.mem, h); }
                     self.writes += 1;
-                    return Ok(format!("{}: hook desactivado; bytes originales restaurados y verificados.", h.label));
+                    return Ok(format!("{}: {} hook(s) desactivado(s); bytes originales restaurados y verificados.", hs[0].label, hs.len()));
                 }
             }
             return Ok("desactivado (se dejan de aplicar cambios)".into());
@@ -207,12 +212,30 @@ impl NativeRuntime {
         }
         match op {
             MemoryOp::Hook(kind) => {
-                let Some(recipe) = hooks::RE2_HOOKS.iter().find(|r| r.mod_id == mod_id && r.kind == kind) else {
+                // Un mod puede necesitar varios hooks (Objetos ilimitados cubre uso de objetos,
+                // habilidades y lanzamiento de subarmas). Instalamos en bloque y deshacemos todo
+                // si una receta falla, para no dejar el mod a medias.
+                let recipes = hooks::recipes_for(mod_id);
+                if recipes.is_empty() {
                     return Err("Este hook todavía no tiene receta auditada para tu versión del juego; NO se ha activado.".into());
-                };
-                let installed = hooks::install(&a.mem, recipe)?;
-                let summary = format!("{}: hook x86 instalado y verificado en memoria ({} bytes de código parcheados en RVA 0x{:X}; restaurables al desactivar). Prueba su efecto en partida.", installed.label, installed.overwrite_len, recipe.rva);
-                self.active.insert(key, ActiveMod::Hook(installed));
+                }
+                let mut installed: Vec<hooks::InstalledHook> = Vec::new();
+                for recipe in &recipes {
+                    match hooks::install(&a.mem, recipe) {
+                        Ok(h) => installed.push(h),
+                        Err(e) => {
+                            for prev in installed.iter().rev() {
+                                let _ = hooks::disable(&a.mem, prev);
+                                hooks::release_stub(&a.mem, prev);
+                            }
+                            return Err(format!("{e} (no se dejó ningún parche a medias)"));
+                        }
+                    }
+                }
+                let rvas = recipes.iter().map(|r| format!("0x{:X}", r.rva)).collect::<Vec<_>>().join(", ");
+                let summary = format!("{}: {} hook(s) x86 instalado(s) y verificado(s) en memoria (RVA {rvas}; restaurables al desactivar). Prueba su efecto en partida.", recipes[0].label, installed.len());
+                let _ = kind; // el conjunto de recetas del mod es la fuente de verdad
+                self.active.insert(key, ActiveMod::Hooks(installed));
                 self.writes += 1;
                 Ok(summary)
             }
@@ -234,7 +257,7 @@ impl NativeRuntime {
             if last.elapsed().as_millis() < 60 { return; }
         }
         self.last_tick = Some(Instant::now());
-        let ops: Vec<MemoryOp> = self.active.values().filter_map(|m| match m { ActiveMod::Data(op) => Some(*op), ActiveMod::Hook(_) => None }).collect();
+        let ops: Vec<MemoryOp> = self.active.values().filter_map(|m| match m { ActiveMod::Data(op) => Some(*op), ActiveMod::Hooks(_) => None }).collect();
         if ops.is_empty() { return; }
         let mut first_err: Option<String> = None;
         for op in ops {
@@ -275,7 +298,8 @@ pub fn probe_process(pid: u32, steam_app_id: u32) -> Result<String, String> {
                 out.push(format!("{id}[{label}] @0x{addr:08X}: actual={cur} objetivo={target}"));
             }
             MemoryOp::Hook(kind) => {
-                if let Some(r) = hooks::RE2_HOOKS.iter().find(|r| r.mod_id == *id && r.kind == *kind) {
+                let _ = kind;
+                for r in hooks::recipes_for(id) {
                     let va = mem.module_base.wrapping_add(r.rva as usize);
                     let raw = mem.read_bytes(va, r.overwrite_len + r.trailer.len())?;
                     let bytes = &raw[..r.overwrite_len];

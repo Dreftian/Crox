@@ -20,7 +20,7 @@ pub struct HookRecipe {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum HookKind { NoReload, UnlimitedItems, FastKill, SkillPoints }
+pub enum HookKind { NoReload, UnlimitedItems, FastKill, SkillPoints, SkillZeroOnUse, SubWeaponOnThrow }
 
 pub const RE2_HOOKS: &[HookRecipe] = &[
     HookRecipe { mod_id: "9qtu0axl", label: "Sin Recargar", rva: 0x313585, overwrite_len: 5,
@@ -29,6 +29,14 @@ pub const RE2_HOOKS: &[HookRecipe] = &[
     HookRecipe { mod_id: "7ce0se0e", label: "Objetos ilimitados", rva: 0x5951AA, overwrite_len: 5,
         expected: &[0x83, 0xC4, 0x04, 0x84, 0xC0],
         trailer: &[0x74, 0x05, 0x83, 0xC8, 0xFF, 0xEB, 0x03], kind: HookKind::UnlimitedItems },
+    // Unlimited Items also covers sub-weapons and skills, matching the public table group:
+    // those use two different code paths than reading a healing item on use.
+    HookRecipe { mod_id: "7ce0se0e", label: "Objetos: uso de habilidades", rva: 0x2DEF3F, overwrite_len: 6,
+        expected: &[0x83, 0x78, 0x0C, 0x00, 0x74, 0x11],
+        trailer: &[0xF6, 0x40, 0x24, 0x01, 0x74, 0x09], kind: HookKind::SkillZeroOnUse },
+    HookRecipe { mod_id: "7ce0se0e", label: "Objetos: lanzar subarma", rva: 0x3152C8, overwrite_len: 5,
+        expected: &[0x89, 0x47, 0x0C, 0x85, 0xC0],
+        trailer: &[0x7F, 0x19, 0x8B, 0x0D, 0x68, 0xE6, 0x5D, 0x01], kind: HookKind::SubWeaponOnThrow },
     HookRecipe { mod_id: "l79xdb9y", label: "Matar Rapido", rva: 0x42AFD3, overwrite_len: 7,
         expected: &[0xF3, 0x0F, 0x2C, 0xC0, 0x01, 0x43, 0x04],
         trailer: &[0x8B, 0x84, 0x24, 0xFC], kind: HookKind::FastKill },
@@ -49,6 +57,12 @@ pub fn looks_like_crox_patch(recipe: &HookRecipe, bytes: &[u8]) -> bool {
 
 pub fn recipe_for(mod_id: &str) -> Option<&'static HookRecipe> {
     RE2_HOOKS.iter().find(|r| r.mod_id == mod_id)
+}
+
+/// Todas las recetas auditadas que pertenecen a un mod (algunos mods, como
+/// Objetos ilimitados, necesitan varios hooks para cubrir todos sus caminos).
+pub fn recipes_for(mod_id: &str) -> Vec<&'static HookRecipe> {
+    RE2_HOOKS.iter().filter(|r| r.mod_id == mod_id).collect()
 }
 
 #[derive(Debug)]
@@ -125,6 +139,32 @@ pub fn build_re2_stub(kind: HookKind, module_base: usize, stub_va: usize, ret_va
             let done = c.len(); patch_internal(&mut c, jne_done, done); patch_internal(&mut c, jg_done, done);
             c.push(0x9D); // popfd
             let back = c.len(); patch_internal(&mut c, jne_back, back);
+            emit_jmp_va(&mut c, stub_va, ret_va)?;
+        }
+        HookKind::SkillZeroOnUse => {
+            // cmp dword [eax+0C], -1 -> je orig (los usos infinitos -1 se respetan)
+            c.extend_from_slice(&[0x83, 0x78, 0x0C, 0xFF]);
+            let jneg1 = reserve_jcc(&mut c, 0x84);
+            // cmp dword [eax+0C], 2 -> jge orig
+            c.extend_from_slice(&[0x83, 0x78, 0x0C, 0x02]);
+            let jge2 = reserve_jcc(&mut c, 0x8D);
+            // mov dword [eax+0C], 2
+            c.extend_from_slice(&[0xC7, 0x40, 0x0C, 0x02, 0x00, 0x00, 0x00]);
+            let orig = c.len(); patch_internal(&mut c, jneg1, orig); patch_internal(&mut c, jge2, orig);
+            emit_jmp_va(&mut c, stub_va, ret_va)?;
+        }
+        HookKind::SubWeaponOnThrow => {
+            // cmp byte [edi+5],1 -> jne orig
+            c.extend_from_slice(&[0x80, 0x7F, 0x05, 0x01]);
+            let jne_orig = reserve_jcc(&mut c, 0x85);
+            // cmp eax,1 -> jge orig
+            c.extend_from_slice(&[0x83, 0xF8, 0x01]);
+            let jge_orig = reserve_jcc(&mut c, 0x8D);
+            // mov eax,1
+            c.extend_from_slice(&[0xB8, 0x01, 0x00, 0x00, 0x00]);
+            let orig = c.len(); patch_internal(&mut c, jne_orig, orig); patch_internal(&mut c, jge_orig, orig);
+            // original: mov [edi+0C],eax; test eax,eax (los flags vuelven al jcc del juego)
+            c.extend_from_slice(&[0x89, 0x47, 0x0C, 0x85, 0xC0]);
             emit_jmp_va(&mut c, stub_va, ret_va)?;
         }
         HookKind::FastKill => {
@@ -263,8 +303,15 @@ mod tests {
 
     #[test]
     fn re2_has_three_audited_hooks() {
-        assert_eq!(RE2_HOOKS.len(), 3);
+        assert_eq!(RE2_HOOKS.len(), 5);
         for r in RE2_HOOKS { assert_eq!(r.expected.len(), r.overwrite_len); assert!(recipe_for(r.mod_id).is_some()); }
+        let items = recipes_for("7ce0se0e");
+        assert_eq!(items.len(), 3);
+        assert_eq!(items[0].rva, 0x5951AA);
+        assert_eq!(items[1].rva, 0x2DEF3F);
+        assert_eq!(items[1].overwrite_len, 6);
+        assert_eq!(items[2].rva, 0x3152C8);
+        assert!(recipe_for("l79xdb9y").is_some());
         assert!(recipe_for("jjd84fso").is_none());
         assert!(recipe_for("7huorm9n").is_none()); // SP ahora es escritura de datos verificada en runtime.rs
         // Regresión 1.10.1: el AOB público con sufijo CC CC 53 apunta a la función B (gasto de munición al disparar).
@@ -326,4 +373,20 @@ mod tests {
         assert_eq!(f32::from_le_bytes(fk[const_off..].try_into().unwrap()), 100_000.0);
         assert!(fk.windows(7).any(|w| w == [0xF3, 0x0F, 0x2C, 0xC0, 0x01, 0x43, 0x04]));
     }
+    #[test]
+    fn unlimited_items_extra_stubs_cover_skill_and_throw_paths() {
+        let base = 0x400000usize; let stub_va = 0x1000_0000usize;
+        let sk = build_re2_stub(HookKind::SkillZeroOnUse, base, stub_va, base + 0x2DEF45).unwrap();
+        assert_eq!(&sk[..4], &[0x83, 0x78, 0x0C, 0xFF]);
+        assert!(sk.windows(7).any(|w| w == [0xC7, 0x40, 0x0C, 0x02, 0x00, 0x00, 0x00]));
+        assert_eq!(sk[sk.len() - 5], 0xE9);
+        let th = build_re2_stub(HookKind::SubWeaponOnThrow, base, stub_va, base + 0x3152CD).unwrap();
+        assert_eq!(&th[..4], &[0x80, 0x7F, 0x05, 0x01]);
+        assert_eq!(&th[th.len() - 10..th.len() - 5], &[0x89, 0x47, 0x0C, 0x85, 0xC0]);
+        assert_eq!(th[th.len() - 5], 0xE9);
+        // El testigo de retorno no debe coincidir con los bytes originales del juego.
+        assert_ne!(&sk[..6], &[0x83, 0x78, 0x0C, 0x00, 0x74, 0x11]);
+        assert_ne!(&th[..5], &[0x89, 0x47, 0x0C, 0x85, 0xC0]);
+    }
+
 }

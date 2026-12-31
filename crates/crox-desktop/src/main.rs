@@ -3,6 +3,7 @@
 mod app;
 mod art;
 mod remote_server;
+mod startup;
 mod ui;
 
 use app::CroxApp;

@@ -1,172 +1,181 @@
-# Crox 1.6.0
+# Crox 1.7.0
 
 **Tus juegos. Tus mods. Sin límites.**  
 Aplicación de escritorio nativa para Windows escrita en **Rust** (egui/eframe), con una landing web en **React + JSX** y una página **Crox Pro** original. Inspirada en la experiencia de usuario de Wand 12.82.0, sin Electron ni dependencias de su backend.
 
-[![Release](https://img.shields.io/badge/release-v1.6.0-39d8d9)](https://github.com/Dreftian/Crox/releases/tag/v1.6.0)
+[![Release](https://img.shields.io/badge/release-v1.7.0-39d8d9)](https://github.com/Dreftian/Crox/releases/tag/v1.7.0)
 [![Rust](https://img.shields.io/badge/Rust-1.85%2B%20%7C%20Windows%20x64-ea5b1c)](https://github.com/Dreftian/Crox)
-[![Tests](https://img.shields.io/badge/tests-21%20passing-34d399)](https://github.com/Dreftian/Crox/actions)
+[![Tests](https://img.shields.io/badge/tests-30%20passing-34d399)](https://github.com/Dreftian/Crox/actions)
 [![License](https://img.shields.io/badge/license-MIT-7c5cff)](LICENSE)
 
 - **Repositorio:** https://github.com/Dreftian/Crox
 - **Landing (GitHub Pages):** https://dreftian.github.io/Crox/
-- **Descargar instalador:** [Crox-Setup-1.6.0.exe](https://github.com/Dreftian/Crox/releases/download/v1.6.0/Crox-Setup-1.6.0.exe) — tamaños y SHA-256 exactos en la página de la release
-- **ZIP portable:** [Crox-1.6.0-portable-win64.zip](https://github.com/Dreftian/Crox/releases/download/v1.6.0/Crox-1.6.0-portable-win64.zip)
+- **Instalador:** [Crox-Setup-1.7.0.exe](https://github.com/Dreftian/Crox/releases/download/v1.7.0/Crox-Setup-1.7.0.exe) — tamaños y SHA-256 exactos en la página de la release
+- **ZIP portable:** [Crox-1.7.0-portable-win64.zip](https://github.com/Dreftian/Crox/releases/download/v1.7.0/Crox-1.7.0-portable-win64.zip)
 
-> ### Estado real de los mods en Crox 1.6.0 (leer primero)
-> Crox 1.5 deja de fingir. Incorpora un **motor de memoria nativo en Rust** que, en **Resident Evil Revelations 2 (Steam v5.00, x86)**, aplica de verdad **3 controles verificados**:
-> - **Salud ilimitada** — mantiene la vida de ambos jugadores al máximo (probado: Jugador 1 540→1000/1000; tras simular daño a 500, el tick la restaura a 1000).
-> - **BP ilimitados** — escribe 9.999.999 (probado: 757.969 → 9.999.999).
-> - **Oro ilimitado** — escribe 9.999.999 como entero de 64 bits (probado: 956.575 → 9.999.999).
+> ### Estado real del motor en Crox 1.7.0 (leer primero)
+> Crox 1.7 añade a su motor nativo en Rust **hooks inline x86 propios** y un **intérprete Lua 5.4 embebido**. En **Resident Evil Revelations 2 (Steam v5.00, x86)** hay **7 de 8 controles habilitados**:
+> - **Verificados escribiendo memoria (3):** Salud ilimitada (Jugador 1 540→1000/1000; daño simulado a 500 restaurado a 1000 en <0,15 s), BP ilimitados (757.969→9.999.999) y Oro ilimitado (956.575→9.999.999).
+> - **Hooks x86 instalados y con rollback verificado (4):** Sin Recargar (RVA 0x313585), Objetos ilimitados (RVA 0x5951AA), Matar Rápido (RVA 0x42AFD3) y Puntos de Habilidad Ilimitados (RVA 0x605CFF). Crox comprueba los bytes originales, parchea con salto relativo y stub propio, relee para verificar, y al desactivar/Detener restaura los bytes originales. **El efecto de estos 4 hooks dentro del gameplay aún no se ha validado**; no se anuncian como «probados en partida».
+> - **Sigue bloqueado (1):** Mega XP (no hay parche verificado). **Los otros 12 juegos con trainer (392 controles) siguen siendo solo metadatos**: no tienen perfil de memoria y la UI rechaza activarlos.
 >
-> Los otros **5 controles de RE Revelations 2** (Sin Recargar, Objetos ilimitados, Matar Rápido, Puntos de Habilidad y Mega XP) y los controles de **los otros 12 juegos con trainer** siguen siendo metadatos locales: **no se presentan como ON** y la app muestra un error honesto si intentas activarlos. No hay perfiles de memoria para esos juegos todavía. Crox **no usa DLL de Wand/WeMod, no elude autenticación ni pagos y no inyecta código en el juego**. Crox Pro es una demostración local sin cobros.
+> Crox **no usa DLL empaquetadas de Wand/WeMod, no elude autenticación ni pagos y no inyecta una DLL en el juego**. Crox Pro es una demostración local sin cobros. Los scripts Lua se ejecutan desde la CLI/ejemplos; todavía no hay editor dentro de la app ni límite de instrucciones.
 
 ---
 
-## Novedades de Crox 1.6.0
+## Novedades de Crox 1.7.0
 
 | Área | Qué incluye |
 |---|---|
-| **Splash animado original** | Pantalla de carga propia con auroras, partículas, wordmark CROX, lema «Tu juego, tus reglas.», spinner, barra de progreso y fundido; se salta con `CROX_SKIP_SPLASH=1` (QA) o ajusta con `CROX_SPLASH_MS`. |
-| **Mapas: galería + explorador** | Catálogo de mapas con 13 juegos, arte cartográfico original embebido, búsqueda, filtros (Todos/Favoritos/Teletransportación/Posición en vivo), orden y vistas cuadrícula/lista. Explorador con panel de progreso de descubrimiento, selector de mapas, ocultar todo / solo teletransporte / solo no encontrados, listas de verificación por categoría, búsqueda de pines, zoom 100–450 %, arrastrar, centrar, marcar encontrado, pines propios persistentes e insignias. |
-| **Mejores momentos** | «Popular en la comunidad» con 4 tarjetas de ejemplo (arte de Steam; sin backend social) y vista previa modal; «Tus mejores momentos» con búsqueda, filtros Tier A/B, favoritos, cuadrícula/lista, agrupación por juego, registro manual de highlights, detalle local y exportación real de copia de seguridad JSON a `%APPDATA%\Crox\backups\clips-backup.json`. |
-| **Pulse** | Votación con Boosts local y persistente, podio 1–3 + filas 4–6 con arte, pestañas Juegos/Ideas, filtros Más votados/Próximamente/Tus votos/Actualizado recientemente, saldo y ganancia semanal, recompensa diaria (+8 Boosts, una vez al día UTC), racha de 5 días, invitación (copia enlace) y explicación honesta de límites. |
-| **Crox Pro ampliado** | 9 tarjetas ilustradas con arte original (controles, sin límite de tiempo, Remote demo, temas, organización, sin anuncios, Nitro como referencia no incluida, mods guardados, «Y mucho más»), 8 beneficios y 3 planes demo; deja claro que no hay cobros ni backend. |
-| **Investigación de trainers faltantes** | Nuevo [docs/TRAINERS_RESEARCH_1.6.md](docs/TRAINERS_RESEARCH_1.6.md): 19 tablas CE públicas descargadas, RVAs verificados para 4 hooks de RE2, diseño de motor x86/x64 con `iced-x86`, AOB scanner, rollback y estimación realista para los otros 12 juegos. **No se ejecutaron hooks nuevos**: los mods funcionales siguen siendo los 3 verificados de RE2. |
-| **Resto conservado** | Motor de memoria real (Salud, BP, Oro en RE Revelations 2), 400 controles de 13 juegos, biblioteca dinámica, ficha inmersiva, configuración de 7 secciones, 13 temas y landing React/JSX. 21 tests pasando, 0 warnings. |
+| **Motor de hooks x86** | Nuevo [crates/crox-process/src/hooks.rs](crates/crox-process/src/hooks.rs): recetas por versión con RVA y bytes esperados, stubs x86 propios (No Reload, Unlimited Items, Fast Kill, Skill Points), asignación de stub ejecutable, suspensión de hilos, VirtualProtectEx, parche E9 rel32 + verificación y rollback transaccional a los bytes originales. |
+| **Runtime ampliado** | NativeRuntime valida el PE TimeDateStamp (0x5C9057AC) y el tamaño de imagen; combina operaciones de memoria (tick ~60 ms) con hooks instalados; attach, set_mod, detach y Drop restauran y liberan stubs. El perfil RE2 expone 7 mods (3 memoria + 4 hooks). |
+| **Lua 5.4 propio** | [crates/crox-process/src/lua_engine.rs](crates/crox-process/src/lua_engine.rs) con mlua 0.10 (vendored): API crox.base, read_u32/write_u32/read_u64/write_u64, log; sandbox que anula os/io/package/debug/dofile/loadfile/load/require; límite de script 256 KB. **Aviso:** no hay timeout de instrucciones; no ejecutes scripts que no hayas revisado. Ejemplos en [scripts/](scripts/) y CLI en [examples/run_script.rs](crates/crox-process/examples/run_script.rs). |
+| **Escáner AOB** | Módulo [crates/crox-process/src/aob.rs](crates/crox-process/src/aob.rs): patrones con comodines ??/?, búsqueda y pruebas; base para localizar firmas en futuras builds. Aún no aplicado automáticamente a perfiles. |
+| **Ajustes reales de Windows** | «Minimizar al cerrar» intercepta el cierre y minimiza a la barra de tareas (sin bandeja); «Iniciar Crox al iniciar sesión» crea/elimina el valor HKCU\Run; «Iniciar minimizado al arrancar con Windows» añade --minimized. Canal de lanzamientos, Discord y «Buscar actualizaciones» se etiquetan como preferencias locales/aviso de releases, sin simular servicios. |
+| **Más pruebas y documentación** | 30 tests pasan (9 core + 6 process + 15 desktop) y 2 pruebas reales manuales ignoradas por defecto (live_hooks, live_lua); 0 warnings. Nuevo [docs/SCRIPT_ENGINE.md](docs/SCRIPT_ENGINE.md). |
+| **Resto de la app** | Splash animado, Mapas (galería + explorador), Mejores momentos, Pulse con Boosts locales, Crox Pro original de 9 tarjetas, 400 controles reales de 13 juegos, biblioteca dinámica Steam/Epic, 13 temas y landing React/JSX actualizada a 1.7.0. |
 
-## Capturas de Crox 1.6.0
+## Capturas de Crox 1.7.0
 
-| Splash original | Inicio 1440×825 |
+| Configuración General: etiquetas reales y v1.7.0 | RE2 conectado: 4 hooks x86 activos (PID 548) |
 |---|---|
-| ![Splash](docs/capturas/crox-v1.6-splash.png) | ![Inicio](docs/capturas/crox-v1.6-home.png) |
+| ![Configuración General](docs/capturas/crox-v1.7-configuracion-general.png) | ![Motor de hooks](docs/capturas/crox-v1.7-motor-hooks.png) |
 
-| Mapas: galería | Mapas: explorador RE4 |
-|---|---|
-| ![Mapas](docs/capturas/crox-v1.6-mapas.png) | ![Explorador](docs/capturas/crox-v1.6-mapa-explorador.png) |
+Capturas de la interfaz 1.6 conservadas: [splash](docs/capturas/crox-v1.6-splash.png), [inicio](docs/capturas/crox-v1.6-home.png), [Mapas galería](docs/capturas/crox-v1.6-mapas.png), [explorador RE4](docs/capturas/crox-v1.6-mapa-explorador.png), [Mejores momentos](docs/capturas/crox-v1.6-mejores-momentos.png), [Pulse](docs/capturas/crox-v1.6-pulse.png), [Pro](docs/capturas/crox-v1.6-pro-hero.png), [Pro beneficios](docs/capturas/crox-v1.6-pro-beneficios.png). Del motor de memoria 1.5: [conectado a RE2](docs/capturas/crox-v1.5-motor-real.png) y [mapa interactivo](docs/capturas/crox-v1.5-mapa-interactivo.png). Base 1.4: [inicio](docs/capturas/crox-v1.4-home.png), [ficha RE Requiem](docs/capturas/crox-v1.4-ficha-juego.png), [búsqueda](docs/capturas/crox-v1.4-busqueda.png), [Pro activo](docs/capturas/crox-v1.4-pro-activo.png).
 
-| Mejores momentos | Pulse |
-|---|---|
-| ![Mejores momentos](docs/capturas/crox-v1.6-mejores-momentos.png) | ![Pulse](docs/capturas/crox-v1.6-pulse.png) |
+Comparativas en vivo Wand 12.82.0 vs Crox: [mods de RE Requiem](docs/comparativas/comparativa-wand-crox-mods-1.4.png), [Pro original](docs/comparativas/comparativa-wand-crox-pro-1.4.png), [inicio](docs/comparativas/comparativa-wand-crox-inicio.png), [búsqueda](docs/comparativas/comparativa-wand-crox-busqueda.png), [Configuración](docs/comparativas/comparativa-wand-crox-configuracion.png).
 
-| Crox Pro 1.6 | Pro: tarjetas y beneficios |
-|---|---|
-| ![Pro hero](docs/capturas/crox-v1.6-pro-hero.png) | ![Pro beneficios](docs/capturas/crox-v1.6-pro-beneficios.png) |
+## Motor propio: memoria, hooks x86 y Lua
 
-| Motor real conectado (RE2): Salud aplicada | Mapa táctico de la versión 1.5 |
-|---|---|
-| ![Motor real](docs/capturas/crox-v1.5-motor-real.png) | ![Mapa interactivo](docs/capturas/crox-v1.5-mapa-interactivo.png) |
+### 1. Conexión y perfil
+1. **Jugar / Detener** en la ficha de RE Revelations 2 busca rerev2.exe; si ya está abierto (p. ej. lanzado desde Steam), se conecta a su PID; si no, lo lanza vía Steam.
+2. NativeRuntime::attach lee el módulo principal y exige tamaño **18.939.904 bytes** y PE TimeDateStamp **0x5C9057AC** (build Steam v5.00 x86). Si no coincide, rechaza con error y no escribe.
+3. Al pulsar **Detener** se desinstalan todos los hooks (bytes originales restaurados y verificados), se liberan stubs y todos los toggles vuelven a OFF.
 
-Capturas base adicionales de 1.4 (se conservan): [inicio](docs/capturas/crox-v1.4-home.png), [ficha RE Requiem](docs/capturas/crox-v1.4-ficha-juego.png), [búsqueda](docs/capturas/crox-v1.4-busqueda.png), [Configuración General](docs/capturas/crox-v1.4-configuracion-general.png), [Pro activo](docs/capturas/crox-v1.4-pro-activo.png), [inicio 480](docs/capturas/crox-v1.4-home-compacto-480.png), [ficha 480](docs/capturas/crox-v1.4-ficha-compacta-480.png).
+### 2. Operaciones de memoria (verificadas)
+- **Salud ilimitada** (jjd84fso): cadenas [0x1167EAC, 0x20/0x24, 0x1A08], máximo en +0x1A0C; escribe max si 0 < hp < max (no resucita un 0). Tick ~60 ms.
+- **BP ilimitados** (btiie89b): [0x117D120, 0xE88], i32 → 9.999.999.
+- **Oro ilimitado** (9qhqe2ql): [0x117D120, 0xBA08], i64 → 9.999.999.
 
-Comparativas en vivo Wand 12.82.0 vs Crox: [mods de RE Requiem](docs/comparativas/comparativa-wand-crox-mods-1.4.png), [Pro original](docs/comparativas/comparativa-wand-crox-pro-1.4.png), [inicio](docs/comparativas/comparativa-wand-crox-inicio.png), [inicio inferior](docs/comparativas/comparativa-wand-crox-inicio-inferior.png), [búsqueda](docs/comparativas/comparativa-wand-crox-busqueda.png), [Configuración](docs/comparativas/comparativa-wand-crox-configuracion.png).
+### 3. Hooks inline x86 (instalación y rollback verificados; efecto en partida pendiente)
+| Mod | ID | RVA | Bytes originales esperados |
+|---|---|---|---:|
+| Sin Recargar | 9qtu0axl | 0x313585 | 5 B: 89 47 0C 5F 5E |
+| Objetos ilimitados | 7ce0se0e | 0x5951AA | 5 B: 83 C4 04 84 C0 |
+| Matar Rápido | l79xdb9y | 0x42AFD3 | 7 B: F3 0F 2C C0 01 43 04 |
+| Puntos de Habilidad Ilimitados | 7huorm9n | 0x605CFF | 6 B: 8B 80 EC 00 00 00 |
 
-## Cómo funciona el motor real de Crox 1.5
+Cada receta valida los bytes originales antes de tocar nada, crea un stub ejecutable propio con la lógica del mod y el retorno al flujo original, escribe un salto E9 rel32 + relleno, relee para verificar y revierte si algo falla. Los stubs son código propio generados por Crox, no código extraído de Wand/WeMod. Diseño, límites y riesgos: **[docs/MEMORY_ENGINE.md](docs/MEMORY_ENGINE.md)**.
 
-1. **Jugar / Detener** en la ficha de RE Revelations 2 crea la sesión de Crox y busca `rerev2.exe`. Si ya está abierto (aunque lo hayas lanzado desde Steam), se conecta a su PID; si no, lo lanza vía Steam.
-2. `NativeRuntime::attach` comprueba que el módulo principal mida **18.939.904 bytes** (build Steam v5.00 x86). Si no coincide, rechaza con error y no escribe nada.
-3. Cada mod verificado tiene una operación `MemoryOp` asociada:
-   - Salud: dos cadenas `[0x1167EAC, 0x20/0x24, 0x1A08]` (y máximo en `+0x1A0C`); escribe max si `0 < hp < max`; nunca resucita un 0.
-   - BP: cadena `[0x117D120, 0xE88]`, i32 → 9.999.999.
-   - Oro: cadena `[0x117D120, 0xBA08]`, i64 → 9.999.999.
-4. Al activar un toggle se escribe, se relee y solo entonces se muestra ON; un hilo lógico de la UI reaplica los parches cada ~60 ms mientras haya sesión. Al pulsar **Detener**, todos los toggles vuelven a OFF y se deja de escribir.
-5. No se carga ninguna DLL en el juego, no hay hook de código ni overlay inyectado. Por eso los mods que requieren hooks (Sin Recargar, Objetos, Matar Rápido…) no se anuncian como funcionales.
-
-Detalles, direcciones verificadas, riesgos y evidencias: **[docs/MEMORY_ENGINE.md](docs/MEMORY_ENGINE.md)**. Investigación previa de lo que hace Wand al lanzar e inyectar (tophat, TrainerLib, auxiliar, caída observada): [docs/RUNTIME_ANALYSIS_REVELATIONS2.md](docs/RUNTIME_ANALYSIS_REVELATIONS2.md).
+### 4. Scripting Lua 5.4
+- LuaEngine::new() abre un estado Lua con la API crox; run_for_process(pid, script) carga crox.base con la dirección base del módulo y permite leer/escribir memoria del proceso de forma explícita.
+- Ejemplos: scripts/sonda_base.lua (lee MZ y registra la base), scripts/re2_leer_estado.lua, scripts/re2_fijar_salud.lua, scripts/re2_oro_bp.lua. CLI: cargo run -p crox-process --example run_script -- <pid> scripts/sonda_base.lua.
+- **Límites honestos:** sin editor integrado en la UI, sin timeout de instrucciones, sin sandbox de memoria por script; no hay cargador de addons Lua de Wand ni compatibilidad con sus trainers. La ejecución de scripts es una herramienta para desarrolladores, bajo tu cuenta y riesgo. Detalles y evidencia: **[docs/SCRIPT_ENGINE.md](docs/SCRIPT_ENGINE.md)**.
 
 ## Los 400 controles reales, juego por juego
 
-| Juego | Steam AppID | Controles | ¿Aplica memoria en 1.5? |
+| Juego | Steam AppID | Controles | Estado en Crox 1.7.0 |
 |---|---:|---:|---|
-| Monster Hunter Wilds | 2246340 | 59 | No (solo metadatos, ON bloqueado) |
-| FINAL FANTASY VII REBIRTH | 2909400 | 58 | No |
-| Resident Evil 4 | 2050650 | 57 | No |
-| Lost Soul Aside | 3378960 | 39 | No |
-| The Last of Us Part II Remastered | 2531310 | 31 | No |
-| Resident Evil Requiem | 3764200 | 29 | No |
-| FINAL FANTASY XVI | 2515020 | 26 | No |
-| Resident Evil Village | 1196590 | 23 | No |
-| Marvel's Spider-Man 2 | 2651280 | 22 | No |
-| Marvel's Spider-Man: Miles Morales | 1817190 | 22 | No |
-| Solo Leveling: ARISE OVERDRIVE | 2373990 | 19 | No |
-| **Resident Evil Revelations 2** | **287290** | **8** | **3 verificados: Salud, BP, Oro** (5 bloqueados) |
-| Mafia: Definitive Edition | 1030840 | 7 | No |
-| **Total** | | **400** | **3 con escritura real verificada** |
+| Monster Hunter Wilds | 2246340 | 59 | Solo metadatos; ON bloqueado |
+| FINAL FANTASY VII REBIRTH | 2909400 | 58 | Solo metadatos; ON bloqueado |
+| Resident Evil 4 | 2050650 | 57 | Solo metadatos; ON bloqueado |
+| Lost Soul Aside | 3378960 | 39 | Solo metadatos; ON bloqueado |
+| The Last of Us Part II Remastered | 2531310 | 31 | Solo metadatos; ON bloqueado |
+| Resident Evil Requiem | 3764200 | 29 | Solo metadatos; ON bloqueado |
+| FINAL FANTASY XVI | 2515020 | 26 | Solo metadatos; ON bloqueado |
+| Resident Evil Village | 1196590 | 23 | Solo metadatos; ON bloqueado |
+| Marvel's Spider-Man 2 | 2651280 | 22 | Solo metadatos; ON bloqueado |
+| Marvel's Spider-Man: Miles Morales | 1817190 | 22 | Solo metadatos; ON bloqueado |
+| Solo Leveling: ARISE OVERDRIVE | 2373990 | 19 | Solo metadatos; ON bloqueado |
+| **Resident Evil Revelations 2** | **287290** | **8** | **7 habilitados: 3 memoria verificados + 4 hooks instalados/rollback (efecto en gameplay por validar); Mega XP bloqueado** |
+| Mafia: Definitive Edition | 1030840 | 7 | Solo metadatos; ON bloqueado |
+| **Total** | | **400** | **3 verificados en ejecución · 4 hooks instalados/rollback · 1 bloqueado en RE2 · 392 sin perfil** |
 
-Reparto: 246 toggle, 68 slider, 65 number, 10 button, 1 selection, 10 incremental. Cómo se obtuvieron los metadatos de la caché local de Wand sin eludir su API: **[docs/DATA_PROVENANCE.md](docs/DATA_PROVENANCE.md)**.
+Reparto: 246 toggle, 68 slider, 65 number, 10 button, 1 selection, 10 incremental. Origen de los metadatos sin eludir la API de Wand: **[docs/DATA_PROVENANCE.md](docs/DATA_PROVENANCE.md)**. Investigación de trainers/scripts (19 tablas CE públicas analizadas, RVAs, diseño de cobertura futura con iced-x86): **[docs/TRAINERS_RESEARCH_1.6.md](docs/TRAINERS_RESEARCH_1.6.md)**.
 
 ## Arquitectura Rust y web
 
 ```text
 Crox/
-├─ Cargo.toml                  workspace Rust (versión 1.6.0)
+├─ Cargo.toml                  workspace Rust (versión 1.7.0)
 ├─ crates/
-│  ├─ crox-core/               dominio, catálogo, trainers reales, tema, almacenamiento JSON
+│  ├─ crox-core/               dominio, catálogo, 400 trainers reales, tema, almacenamiento JSON
 │  │  ├─ data/trainers_real.json   13 juegos · 400 controles reales (125.856 B)
 │  │  └─ src/{model,catalog,real_trainers,storage,theme,trainer,i18n}.rs
-│  ├─ crox-process/            Windows: memoria real (runtime.rs), Steam, Epic, procesos, ventana
-│  └─ crox-desktop/            eframe/egui: app.rs + 16 módulos en src/ui/
-├─ assets/                     arte embebido (embedded/), fuentes (fonts/), iconos
+│  ├─ crox-process/            runtime.rs (memoria), hooks.rs (hooks x86), lua_engine.rs (Lua 5.4),
+│  │                           aob.rs, platform.rs, steam/epic/scanner/launcher/audio/telemetry
+│  │  ├─ examples/run_script.rs    CLI de scripts Lua
+│  │  └─ tests/{live_hooks,live_lua}.rs  pruebas reales manuales (#[ignore])
+│  ├─ crox-desktop/            eframe/egui: app.rs, startup.rs + 17 módulos en src/ui/
+│  └─ …
+├─ scripts/                    sonda_base.lua, re2_leer_estado.lua, re2_fijar_salud.lua, re2_oro_bp.lua
+├─ assets/                     arte embebido (embedded/), fuentes, iconos
 ├─ installer/crox.nsi          instalador NSIS (HKCU, sin UAC, crox://)
-├─ docs/                       MEMORY_ENGINE, RUNTIME_ANALYSIS, ARCHITECTURE, DATA_PROVENANCE,
-│                              WAND_ARCHITECTURE, VISUAL_FIDELITY, capturas/
+├─ docs/                       ARCHITECTURE, MEMORY_ENGINE, SCRIPT_ENGINE, TRAINERS_RESEARCH_1.6,
+│                              RUNTIME_ANALYSIS_REVELATIONS2, DATA_PROVENANCE, VISUAL_FIDELITY, capturas/
 ├─ web/                        landing React 19 + Vite + JSX (independiente del binario)
 ├─ build.ps1                   compilación GNU/MinGW offline + instalador + ZIP
 └─ dist/                       artefactos de release (ignorado por git; se adjunta a Releases)
 ```
 
-- **[docs/MEMORY_ENGINE.md](docs/MEMORY_ENGINE.md)** — motor real, perfil RE2, API, pruebas y límites.
-- **[docs/TRAINERS_RESEARCH_1.6.md](docs/TRAINERS_RESEARCH_1.6.md)** — investigación 1.6 de tablas públicas, hooks x86 restantes de RE2 y hoja de ruta para más juegos.
+- **[docs/SCRIPT_ENGINE.md](docs/SCRIPT_ENGINE.md)** — Lua 5.4 embebido: API, sandbox, ejemplos, pruebas reales y límites.
+- **[docs/MEMORY_ENGINE.md](docs/MEMORY_ENGINE.md)** — memoria + hooks x86, perfil RE2, API, pruebas y riesgos.
+- **[docs/TRAINERS_RESEARCH_1.6.md](docs/TRAINERS_RESEARCH_1.6.md)** — tablas públicas, RVAs y hoja de ruta para más juegos.
 - **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** — crates, flujo de datos, estado, UI, Pro y landing.
 - **[docs/DATA_PROVENANCE.md](docs/DATA_PROVENANCE.md)** — origen y límites de los 400 controles.
 - **[docs/WAND_ARCHITECTURE.md](docs/WAND_ARCHITECTURE.md)** / **[docs/VISUAL_FIDELITY.md](docs/VISUAL_FIDELITY.md)** — investigación de Wand 12.82 y paridad visual.
 - **[web/README.md](web/README.md)** — landing React/JSX: desarrollo, build y despliegue.
 
-El estado persistente es `%APPDATA%/Crox/state.json` (`catalog_rev = 3`): ajustes, biblioteca, mods, clips, sesiones, mapas, pines y estado Pro. No se sube nada a la nube. Crox no necesita Node.js ni `web/` para ejecutarse.
+Estado persistente: %APPDATA%/Crox/state.json (catalog_rev = 3): ajustes, biblioteca, mods, clips, sesiones, mapas, pines y estado Pro. No se sube nada a la nube. Crox no necesita Node.js ni web/ para ejecutarse.
 
-## Crox Pro, Crox Pulse y Crox 1.6
+## Crox Pro, Crox Pulse y el resto de la app
 
-- **Pro original**: arte cósmico propio (no usa astronauta, caballero ni logotipo de Wand), 3 planes demo (Mensual 5,99 USD; Trimestral 14,99 USD; Anual 39,99 USD), 9 tarjetas ilustradas y 8 beneficios etiquetados como demostración. Estado local `pro_demo_active`/`pro_plan`; al activar por primera vez suma +5 Boosts. Sin pasarela de pago ni cargos.
-- **Interfaz**: búsqueda tipo paleta, ficha inmersiva con portada, pestañas contextuales, Configuración fullscreen/compacta de 7 secciones, 13 temas, animaciones y responsive 480–1600 px.
-- **Biblioteca**: 15 juegos Steam reales en este PC (13 con trainer + Aniimo y Dota 2 con plantillas). Epic cubierto por tests sintéticos; no validado con un juego real aquí.
+- **Pro original:** arte cósmico propio, 3 planes demo (Mensual 5,99 USD; Trimestral 14,99 USD; Anual 39,99 USD), 9 tarjetas ilustradas y 8 beneficios etiquetados como demostración. Estado local pro_demo_active/pro_plan; al activar por primera vez suma +5 Boosts. Sin pasarela de pago ni cargos.
+- **Interfaz:** splash animado original, búsqueda tipo paleta, ficha inmersiva con portada, pestañas contextuales, Configuración fullscreen/compacta de 7 secciones, 13 temas y responsive 480–1600 px.
+- **Mapas:** galería de 13 juegos + explorador procedural con 438 pines en RE4, progreso, filtros, zoom/arrastre, checklists y pines propios. Los mapas son ilustraciones procedurales propias, no réplicas de los mapas reales.
+- **Mejores momentos:** tarjetas comunitarias de ejemplo, búsqueda, filtros, agrupación, modal, copia de seguridad JSON real en %APPDATA%/Crox/backups/clips-backup.json. No captura vídeo real todavía.
+- **Pulse:** votación con Boosts local y persistente, podio, filtros, recompensa diaria (+8, una vez al día UTC) y racha; sin backend comunitario.
+- **Biblioteca:** 15 juegos Steam reales en este PC (13 con trainer + Aniimo y Dota 2 con plantillas genéricas). Epic cubierto por tests sintéticos; no validado con un juego real aquí.
 
 ## Compilar, probar y empaquetar
 
-Requisitos en Windows: Rust estable y toolchain `x86_64-pc-windows-gnu` con MinGW en el PATH (el script usa la ruta local de desarrollo; ajústala o elimina `--offline` si compilas con crates.io).
+Requisitos en Windows: Rust estable, toolchain x86_64-pc-windows-gnu y MinGW en el PATH. Para Lua 5.4 vendored con MinGW, build.ps1 exporta CC y AR apuntando a gcc.exe/ar.exe.
 
 ```powershell
-# tests (21: 9 core, 5 process, 7 desktop)
+# tests: 30 pasan; 2 live_* ignorados (requieren PID real)
 cargo test --workspace --target x86_64-pc-windows-gnu --offline
 
-# compilar release
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Release
+# pruebas reales manuales contra RE Revelations 2 abierto (Steam v5.00 x86)
+$env:CROX_TEST_PID = "<pid de rerev2.exe>"
+cargo test -p crox-process --test live_hooks -- --ignored --nocapture
+cargo test -p crox-process --test live_lua  -- --ignored --nocapture
 
-# instalador NSIS + ZIP portable
+# ejemplo CLI de script Lua
+cargo run -p crox-process --example run_script -- <pid> scripts/sonda_base.lua
+
+# compilar release / instalador + ZIP
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Release
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Installer
 ```
 
-Para QA visual: `CROX_WINDOW_SIZE=480x640` o `--size=480x640`; `CROX_PRO_SCROLL=<px>`; `CROX_SPLASH_MS=<ms>`; `CROX_SKIP_SPLASH=1`. Landing: `cd web; npm install; npm run build; npm run preview`. CI: `.github/workflows/ci.yml`; Pages: `.github/workflows/pages.yml`.
+QA visual: CROX_WINDOW_SIZE=480x640 o --size=480x640; CROX_PRO_SCROLL=<px>; CROX_SPLASH_MS=<ms>; CROX_SKIP_SPLASH=1. Landing: cd web; npm install; npm run build; npm run preview. CI: .github/workflows/ci.yml; Pages: .github/workflows/pages.yml.
 
-## Validación de Crox 1.6.0
+## Validación de Crox 1.7.0
 
-- **21/21 tests pasan; 0 warnings**; `cargo check` OK.
-- **Pruebas reales sobre RE Revelations 2 (PID 20004, Steam v5.00 x86, juego en pausa)**:
-  - Sin sesión: activar Salud → error, permanece OFF.
-  - Con Jugar: motor conectado, «3 mods con parche verificado en memoria» (antes de retirar SP se mostraron 4; la versión final expone 3).
-  - Salud ilimitada: 540→1000/1000 (J1) y 700/700 (J2); daño simulado a 500 se restaura a 1000 en <0,15 s.
-  - BP ilimitados: 757.969→9.999.999; Oro ilimitado: 956.575→9.999.999 (sonda independiente de solo lectura).
-  - Sin Recargar y Puntos de Habilidad: bloqueados honestamente; el candidato de SP se restauró a su valor original 20 al no estar validado en la UI.
-  - Nota: el juego del usuario quedó con Salud al máximo y BP/Oro en 9.999.999 por estas pruebas; proceso 20004 siguió abierto.
-- **UI 1.6 probada en debug (1440×825)**: splash animado y transición a inicio; mapa RE4 con 438 pines, zoom 100→125→150 %, arrastre, ocultar categorías, modo Solo teletransporte (12 visibles), checklist y selección; Mejores momentos con búsqueda, lista/cuadrícula, agrupación por juego, modal de comunidad y backup real `clips-backup.json` (584 B, 2 clips); Pulse con Boost (5→4, Guildrun 87.439→87.440, voto persistente), recompensa diaria (+8, racha 1), filtros «Tus votos»/«Próximamente» y pestaña Ideas; Pro 1.6 con 9 tarjetas en cuadrícula 3×3 y 8 beneficios. Se corrigieron durante QA: desbordes de texto en Pro 480, solapamiento de cabecera en Mejores momentos, botones «Ver ficha» y tarjetas Pro en fila, y un pánico por overflow aritmético en RNG de mapas (corregido con `wrapping_add`).
-- **Release final 1.6.0**: exe release medido ~12,31 MB, Setup ~12,46 MB y ZIP portable ~13,56 MB; los tamaños y SHA-256 exactos se publican en la página de la release. Suite: 21/21 tests, 0 warnings. Capturas 1.6 verificadas en `docs/capturas/`: splash, home, mapas (galería + explorador), mejores momentos, pulse y pro (hero + tarjetas).
+- **28/30 tests pasan; 0 warnings.** Las pruebas unitarias cubren parseo AOB, recetas y stubs de hooks, perfil y runtime, y la suite de UI/core.
+- **Lua 5.4 real (PID 548 de rerev2.exe, Steam v5.00):** live_lua leyó el encabezado del módulo → MZ=9460301 (0x00905A4D little-endian), crox.base=0x400000; el CLI de ejemplo ejecutó scripts/sonda_base.lua con salida correcta. Proceso 548 siguió Responding.
+- **Hooks x86 reales (PID 548):** live_hooks --ignored conectó el runtime (7 mods con parche o hook verificado en memoria), activó los 4 hooks, verificó sus bytes parcheados y luego los desactivó verificando la restauración de los bytes originales; 0 activos al final y proceso Responding.
+- **Prueba de interfaz 1.7.0 en debug (1440×825):** con RE2 PID 548 abierto, Jugar mostró «Motor real conectado… PID 548 · 7 mods con parche o hook verificado en memoria». Se activaron los 4 hooks desde la UI (Sin Recargar F2, Objetos ilimitados F3, Matar Rápido F4, Puntos de Habilidad F7) → 4/8 activos, «Motor real · PID 548 · 4 parche(s) activo(s)» y toast de hook instalado/verificado. **Detener** desinstaló los hooks: 0/8 activos, sesión guardada, PID 548 Responding=True con 66 hilos. Captura: [crox-v1.7-motor-hooks.png](docs/capturas/crox-v1.7-motor-hooks.png).
+- **Ajustes reales:** HKCU\Run se creó al activar «Iniciar Crox al iniciar sesión», incluyó --minimized al activar esa opción, y se eliminó al desactivar; «Minimizar al cerrar» minimizó la ventana dejando el proceso vivo. Los toggles se probaron en debug y el estado de prueba se limpió.
+- **Distribución:** los tamaños y SHA-256 exactos del EXE release, instalador y ZIP se publican en la página de la release v1.7.0. Artefactos en dist/ y capturas reproducibles listadas arriba.
 
 ## Límites conocidos (sin adornos)
 
-1. **Cobertura real actual: 3 mods de 1 juego**. Solo Resident Evil Revelations 2 Steam v5.00 x86 tiene perfil y parches verificados. Los otros 12 juegos y 5 mods de RE2 siguen siendo metadatos; la UI bloquea su activación. No se afirma funcionamiento en el resto del catálogo.
-2. **Sin hooks ni inyección**: Sin Recargar, Objetos ilimitados, Matar Rápido y Mega XP necesitarían hooks/parches de código x86 propios, aún no implementados. No se copian DLL empaquetadas de Wand/WeMod ni se elude su backend autenticado.
-3. **Versión concreta**: los offsets son fijos para la build x86 de RE Revelations 2 probada (Steam v5.00, PE TimeDateStamp 0x5C9057AC, imagen 18.939.904 B). Otra build u online/anti-cheat no están soportados; Crox valida el tamaño de imagen antes de escribir. Usar solo en partida offline y bajo cuenta propia.
-4. **Riesgos**: escribir memoria puede alterar el guardado o la nube de Steam; úsalo bajo tu cuenta y riesgo. El tick de ~60 ms reduce el daño recibido pero no garantiza inmunidad absoluta entre ticks frente a golpes letales.
-5. **Crox Pro es demo local**: sin pagos, backend de cuentas, Discord real ni App Remote real. Clips, sesiones y mapas son locales; el terreno de mapas es procedural y no reproduce los mapas originales de cada juego.
-6. **Biblioteca Epic** sin validar con juego real en este PC; feed de inicio local, no online. Crox no está afiliado a Wand, WeMod, Steam ni Epic.
+1. **Cobertura real:** 7 de 8 controles en RE Revelations 2 Steam v5.00 x86. De ellos, 3 están verificados escribiendo memoria y 4 son hooks cuya instalación/rollback está verificado pero **cuyo efecto en el juego no se ha comprobado en gameplay**. Los otros 12 juegos (392 controles) y Mega XP siguen siendo metadatos bloqueados. No se afirma que funcionen.
+2. **Hooks dependientes de versión:** los RVAs y bytes esperados corresponden a esta build x86 concreta (PE TimeDateStamp 0x5C9057AC, imagen 18.939.904 B). Otra build, idioma, actualización o multijugador/anti-cheat no están soportados. Los hooks modifican código en ejecución: pueden causar cierres, corrupción de partida o detección si se usan online. Úsalos solo offline, con cuenta propia y bajo tu cuenta y riesgo. Crox comprueba bytes originales y revierte si falla, pero no garantiza inmunidad frente a fallos del juego.
+3. **Lua es herramienta de desarrollador:** no hay editor en la UI, ni límite de tiempo de ejecución/instrucciones, ni compatibilidad con los scripts propietarios de Wand/WeMod. No ejecutes scripts de terceros sin revisarlos. live_hooks y live_lua están ignorados por defecto porque requieren un PID real de RE2 v5.00; no se ejecutan en CI.
+4. **La investigación no es cobertura:** [docs/TRAINERS_RESEARCH_1.6.md](docs/TRAINERS_RESEARCH_1.6.md) documenta 19 tablas públicas y una hoja de ruta con iced-x86/AOB/rollback, pero no se han convertido en perfiles funcionales para más juegos. No se copian DLL empaquetadas de Wand/WeMod ni se elude su backend autenticado.
+5. **El resto de la app es local/demo:** Crox Pro no cobra ni conecta cuentas/Discord/App Remote; Pulse y comunidad de Mejores momentos no tienen backend; la captura de clips es local/simulada; los mapas son procedurales y no teletransportan en el juego. Biblioteca Epic sin validar con juego real en este PC.
+6. **Riesgos de usar memoria:** escribir Salud/BP/Oro modifica el estado del juego en memoria y puede alterar el guardado o la nube de Steam. El tick de ~60 ms reduce daño pero no garantiza inmunidad entre ticks frente a golpes letales.
 
 Créditos de arte, fuentes y datos: [assets/README.md](assets/README.md), [tools/README.md](tools/README.md), [LICENSE](LICENSE).

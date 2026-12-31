@@ -8,6 +8,7 @@
 
 use std::collections::BTreeMap;
 use std::time::Instant;
+use crate::hooks::{self, HookKind};
 
 /// Operación de memoria verificada para un mod concreto.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -16,6 +17,8 @@ pub enum MemoryOp {
     FreezeHealthToMax { chains: &'static [&'static [u32]], max_offset: u32 },
     /// Mantiene un valor de economía/experiencia en `target` (solo datos, sin hooks de código).
     FreezeValue { chain: &'static [u32], width: ValueWidth, target: u64, label: &'static str },
+    /// Hook inline x86 con receta auditada y rollback (ver modulo hooks).
+    Hook(HookKind),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -53,6 +56,11 @@ pub const PROFILES: &[MemoryProfile] = &[
             ("jjd84fso", MemoryOp::FreezeHealthToMax { chains: RE_REVELATIONS2_CHAINS, max_offset: 4 }),
             ("btiie89b", MemoryOp::FreezeValue { chain: &[0x117D120, 0xE88], width: ValueWidth::U32, target: 9_999_999, label: "BP" }),
             ("9qhqe2ql", MemoryOp::FreezeValue { chain: &[0x117D120, 0xBA08], width: ValueWidth::U64, target: 9_999_999, label: "Oro" }),
+            // Crox 1.7: hooks inline propios (recetas en hooks.rs; se instalan solo si RVA+bytes coinciden).
+            ("9qtu0axl", MemoryOp::Hook(HookKind::NoReload)),
+            ("7ce0se0e", MemoryOp::Hook(HookKind::UnlimitedItems)),
+            ("l79xdb9y", MemoryOp::Hook(HookKind::FastKill)),
+            ("7huorm9n", MemoryOp::Hook(HookKind::SkillPoints)),
         ],
     },
 ];
@@ -78,7 +86,7 @@ pub struct RuntimeInfo {
 #[derive(Debug, Default)]
 pub struct NativeRuntime {
     attached: Option<Attached>,
-    active: BTreeMap<(u32, String), MemoryOp>,
+    active: BTreeMap<(u32, String), ActiveMod>,
     pending_error: Option<String>,
     last_tick: Option<Instant>,
     ticks_ok: u64,
@@ -89,6 +97,12 @@ pub struct NativeRuntime {
 struct Attached {
     mem: platform::ProcessMemory,
     profile: &'static MemoryProfile,
+}
+
+#[derive(Debug)]
+enum ActiveMod {
+    Data(MemoryOp),
+    Hook(hooks::InstalledHook),
 }
 
 impl NativeRuntime {
@@ -107,11 +121,26 @@ impl NativeRuntime {
         };
         let mem = platform::ProcessMemory::open(pid, profile.image_size)
             .map_err(|e| format!("No se pudo abrir {} (PID {pid}): {e}", profile.exe_name))?;
+        if profile.steam_app_id == 287290 {
+            let ts = mem.read_pe_timestamp().map_err(|e| format!("No se pudo verificar la cabecera PE del juego: {e}"))?;
+            if ts != 0x5C9057AC {
+                return Err(format!("Build de RE Revelations 2 no verificada (TimeDateStamp 0x{ts:08X}; esperado 0x5C9057AC). No se escribe memoria."));
+            }
+        }
         self.attached = Some(Attached { mem, profile });
-        Ok(format!("Motor real conectado: {} · {} · PID {pid} · {} mods con parche verificado en memoria", profile.game_title, profile.build_label, profile.mods.len()))
+        Ok(format!("Motor real conectado: {} · {} · PID {pid} · {} mods con parche o hook verificado en memoria", profile.game_title, profile.build_label, profile.mods.len()))
     }
 
     pub fn detach(&mut self) {
+        if let Some(a) = self.attached.as_ref() {
+            let previous = std::mem::take(&mut self.active);
+            for (_, m) in previous {
+                if let ActiveMod::Hook(h) = m {
+                    let _ = hooks::disable(&a.mem, &h);
+                    hooks::release_stub(&a.mem, &h);
+                }
+            }
+        }
         self.active.clear();
         self.attached = None;
         self.pending_error = None;
@@ -153,7 +182,18 @@ impl NativeRuntime {
     pub fn set_mod(&mut self, steam_app_id: u32, mod_id: &str, enabled: bool) -> Result<String, String> {
         let key = (steam_app_id, mod_id.to_string());
         if !enabled {
-            self.active.remove(&key);
+            if let Some(active) = self.active.remove(&key) {
+                if let ActiveMod::Hook(h) = active {
+                    let Some(a) = self.attached.as_ref() else { return Err("No hay sesión conectada para restaurar el hook.".into()); };
+                    if let Err(e) = hooks::disable(&a.mem, &h) {
+                        self.active.insert(key, ActiveMod::Hook(h));
+                        return Err(e);
+                    }
+                    hooks::release_stub(&a.mem, &h);
+                    self.writes += 1;
+                    return Ok(format!("{}: hook desactivado; bytes originales restaurados y verificados.", h.label));
+                }
+            }
             return Ok("desactivado (se dejan de aplicar cambios)".into());
         }
         let Some(op) = operation_for(app_id_or(steam_app_id), mod_id) else {
@@ -165,10 +205,24 @@ impl NativeRuntime {
         if a.profile.steam_app_id != steam_app_id {
             return Err("La sesión conectada pertenece a otro juego. Detén la sesión y vuelve a pulsar Jugar.".into());
         }
-        let summary = apply_op(&a.mem, op)?;
-        self.active.insert(key, op);
-        self.writes += 1;
-        Ok(summary)
+        match op {
+            MemoryOp::Hook(kind) => {
+                let Some(recipe) = hooks::RE2_HOOKS.iter().find(|r| r.mod_id == mod_id && r.kind == kind) else {
+                    return Err("Este hook todavía no tiene receta auditada para tu versión del juego; NO se ha activado.".into());
+                };
+                let installed = hooks::install(&a.mem, recipe)?;
+                let summary = format!("{}: hook x86 instalado y verificado en memoria ({} bytes de código parcheados en RVA 0x{:X}; restaurables al desactivar). Prueba su efecto en partida.", installed.label, installed.overwrite_len, recipe.rva);
+                self.active.insert(key, ActiveMod::Hook(installed));
+                self.writes += 1;
+                Ok(summary)
+            }
+            _ => {
+                let summary = apply_op(&a.mem, op)?;
+                self.active.insert(key, ActiveMod::Data(op));
+                self.writes += 1;
+                Ok(summary)
+            }
+        }
     }
 
     /// Debe llamarse periódicamente (p. ej. cada ~80 ms desde egui) mientras haya
@@ -180,7 +234,8 @@ impl NativeRuntime {
             if last.elapsed().as_millis() < 60 { return; }
         }
         self.last_tick = Some(Instant::now());
-        let ops: Vec<MemoryOp> = self.active.values().copied().collect();
+        let ops: Vec<MemoryOp> = self.active.values().filter_map(|m| match m { ActiveMod::Data(op) => Some(*op), ActiveMod::Hook(_) => None }).collect();
+        if ops.is_empty() { return; }
         let mut first_err: Option<String> = None;
         for op in ops {
             if let Err(e) = apply_op(&a.mem, op) {
@@ -218,6 +273,13 @@ pub fn probe_process(pid: u32, steam_app_id: u32) -> Result<String, String> {
                 let addr = mem.resolve_chain(chain)?;
                 let cur = match width { ValueWidth::U32 => mem.read_u32(addr)? as u64, ValueWidth::U64 => mem.read_u64(addr)? };
                 out.push(format!("{id}[{label}] @0x{addr:08X}: actual={cur} objetivo={target}"));
+            }
+            MemoryOp::Hook(kind) => {
+                if let Some(r) = hooks::RE2_HOOKS.iter().find(|r| r.mod_id == *id && r.kind == *kind) {
+                    let va = mem.module_base.wrapping_add(r.rva as usize);
+                    let bytes = mem.read_bytes(va, r.overwrite_len)?;
+                    out.push(format!("{id}[hook {}] @0x{va:08X}: {} (bytes {})", r.label, if bytes == r.expected { "coincide" } else { "NO coincide" }, bytes.iter().map(|b| format!("{b:02X}")).collect::<Vec<_>>().join(" ")));
+                }
             }
         }
     }
@@ -280,16 +342,23 @@ fn apply_op(mem: &platform::ProcessMemory, op: MemoryOp) -> Result<String, Strin
             };
             Ok(format!("{label} ilimitado activo: {cur}→{now} @0x{addr:08X} [memoria escrita y verificada]"))
         }
+        MemoryOp::Hook(_) => Err("Los hooks de código se instalan y verifican mediante el motor de hooks, no con apply_op.".into()),
     }
 }
 
+impl Drop for NativeRuntime {
+    fn drop(&mut self) { self.detach(); }
+}
+
 #[cfg(windows)]
-mod platform {
+pub(crate) mod platform {
     use std::ffi::c_void;
-    use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
-    use windows_sys::Win32::System::Diagnostics::Debug::{ReadProcessMemory, WriteProcessMemory};
+    use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, INVALID_HANDLE_VALUE};
+    use windows_sys::Win32::System::Diagnostics::Debug::{FlushInstructionCache, ReadProcessMemory, WriteProcessMemory};
+    use windows_sys::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, Thread32First, Thread32Next, THREADENTRY32, TH32CS_SNAPTHREAD};
+    use windows_sys::Win32::System::Memory::{VirtualAllocEx, VirtualFreeEx, VirtualProtectEx, MEM_COMMIT, MEM_RELEASE, MEM_RESERVE, PAGE_EXECUTE_READWRITE};
     use windows_sys::Win32::System::ProcessStatus::{K32EnumProcessModules, K32GetModuleInformation, MODULEINFO};
-    use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_INFORMATION, PROCESS_VM_OPERATION, PROCESS_VM_READ, PROCESS_VM_WRITE};
+    use windows_sys::Win32::System::Threading::{OpenProcess, OpenThread, ResumeThread, SuspendThread, PROCESS_QUERY_INFORMATION, PROCESS_VM_OPERATION, PROCESS_VM_READ, PROCESS_VM_WRITE, THREAD_SUSPEND_RESUME};
 
     pub struct ProcessMemory {
         pub pid: u32,
@@ -334,6 +403,59 @@ mod platform {
             Ok(Self { pid, handle, module_base: info.lpBaseOfDll as usize, module_size: info.SizeOfImage })
         }
 
+        pub(crate) fn raw_handle(&self) -> HANDLE { self.handle }
+        pub fn read_bytes(&self, addr: usize, len: usize) -> Result<Vec<u8>, String> {
+            let mut v = vec![0u8; len]; self.read_exact(addr, &mut v)?; Ok(v)
+        }
+        pub fn write_bytes(&self, addr: usize, data: &[u8]) -> Result<(), String> { self.write_exact(addr, data) }
+        fn read_u16(&self, addr: usize) -> Result<u16, String> { let mut b = [0u8; 2]; self.read_exact(addr, &mut b)?; Ok(u16::from_le_bytes(b)) }
+        /// Firma PE + TimeDateStamp de la cabecera mapeada; detecta builds no soportadas.
+        pub fn read_pe_timestamp(&self) -> Result<u32, String> {
+            let base = self.module_base;
+            if self.read_u16(base)? != 0x5A4D { return Err("cabecera MZ ausente".into()); }
+            let e_lfanew = self.read_u32(base.wrapping_add(0x3C))? as usize;
+            if e_lfanew > self.module_size as usize || self.read_u32(base.wrapping_add(e_lfanew))? != 0x0000_4550 { return Err("firma PE ausente".into()); }
+            self.read_u32(base.wrapping_add(e_lfanew + 8))
+        }
+        pub(crate) fn protect(&self, addr: usize, len: usize, new_protect: u32) -> Result<u32, String> {
+            let mut old = 0u32;
+            let ok = unsafe { VirtualProtectEx(self.handle, addr as *const c_void, len, new_protect, &mut old) };
+            if ok == 0 { Err(format!("VirtualProtectEx falló en 0x{addr:08X}: {}", std::io::Error::last_os_error())) } else { Ok(old) }
+        }
+        pub(crate) fn alloc_exec(&self, size: usize) -> Result<usize, String> {
+            let p = unsafe { VirtualAllocEx(self.handle, std::ptr::null(), size, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE) };
+            if p.is_null() { Err(format!("VirtualAllocEx falló: {}", std::io::Error::last_os_error())) } else { Ok(p as usize) }
+        }
+        pub(crate) fn free_exec(&self, addr: usize) -> Result<(), String> {
+            let ok = unsafe { VirtualFreeEx(self.handle, addr as *mut c_void, 0, MEM_RELEASE) };
+            if ok == 0 { Err(format!("VirtualFreeEx falló en 0x{addr:X}: {}", std::io::Error::last_os_error())) } else { Ok(()) }
+        }
+        pub(crate) fn flush_icache(&self, addr: usize, len: usize) -> Result<(), String> {
+            let ok = unsafe { FlushInstructionCache(self.handle, addr as *const c_void, len) };
+            if ok == 0 { Err(format!("FlushInstructionCache falló en 0x{addr:X}: {}", std::io::Error::last_os_error())) } else { Ok(()) }
+        }
+        /// Suspende los hilos del proceso destino (no los de Crox) durante la escritura del parche.
+        pub(crate) fn suspend_other_threads(&self) -> ThreadSuspension {
+            let mut handles: Vec<HANDLE> = Vec::new();
+            unsafe {
+                let snap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+                if snap.is_null() || snap == INVALID_HANDLE_VALUE { return ThreadSuspension { handles }; }
+                let mut te: THREADENTRY32 = std::mem::zeroed(); te.dwSize = std::mem::size_of::<THREADENTRY32>() as u32;
+                if Thread32First(snap, &mut te) != 0 {
+                    loop {
+                        if te.th32OwnerProcessID == self.pid {
+                            let th = OpenThread(THREAD_SUSPEND_RESUME, 0, te.th32ThreadID);
+                            if !th.is_null() {
+                                if SuspendThread(th) != u32::MAX { handles.push(th); } else { CloseHandle(th); }
+                            }
+                        }
+                        if Thread32Next(snap, &mut te) == 0 { break; }
+                    }
+                }
+                CloseHandle(snap);
+            }
+            ThreadSuspension { handles }
+        }
         fn read_exact(&self, addr: usize, buf: &mut [u8]) -> Result<(), String> {
             let mut read = 0usize;
             let ok = unsafe { ReadProcessMemory(self.handle, addr as *const c_void, buf.as_mut_ptr() as *mut c_void, buf.len(), &mut read) };
@@ -382,6 +504,13 @@ mod platform {
             Ok(ptr.wrapping_add(*rest.last().unwrap() as usize))
         }
     }
+    /// RAII: reanuda y cierra los hilos suspendidos aunque haya errores o pánicos lógicos.
+    pub(crate) struct ThreadSuspension { handles: Vec<HANDLE> }
+    impl Drop for ThreadSuspension {
+        fn drop(&mut self) {
+            for h in self.handles.drain(..) { unsafe { ResumeThread(h); CloseHandle(h); } }
+        }
+    }
 }
 
 #[cfg(not(windows))]
@@ -402,11 +531,14 @@ mod platform {
 mod tests {
     use super::*;
     #[test]
-    fn re2_profile_only_exposes_verified_mods() {
-        assert_eq!(profile_for(287290).map(|p| p.mods.len()), Some(3));
-        for id in ["jjd84fso", "btiie89b", "9qhqe2ql"] { assert!(NativeRuntime::mod_is_supported(287290, id), "mod {id}"); }
-        assert!(!NativeRuntime::mod_is_supported(287290, "7huorm9n"), "SP aún no está validado en la UI");
-        assert!(!NativeRuntime::mod_is_supported(287290, "9qtu0axl"), "Sin recargar aún no tiene parche verificado");
+    fn re2_profile_exposes_three_data_mods_and_four_x86_hooks() {
+        // 3 escrituras de datos verificadas + 4 hooks inline con receta auditada (1.7).
+        assert_eq!(profile_for(287290).map(|p| p.mods.len()), Some(7));
+        for id in ["jjd84fso", "btiie89b", "9qhqe2ql", "9qtu0axl", "7ce0se0e", "l79xdb9y", "7huorm9n"] {
+            assert!(NativeRuntime::mod_is_supported(287290, id), "mod {id}");
+        }
+        // Mega XP sigue siendo una hipótesis sin validar: no se expone.
+        assert!(!NativeRuntime::mod_is_supported(287290, "hrqefz6m"));
         assert!(!NativeRuntime::mod_is_supported(2050650, "anything"));
     }
     #[test]

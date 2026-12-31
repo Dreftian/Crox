@@ -1,10 +1,13 @@
 # Compila Crox en Windows (GNU/MinGW sin Visual Studio) y opcionalmente genera instalador NSIS + ZIP portable
 param([switch]$Release, [switch]$Installer, [switch]$Run)
 $ErrorActionPreference = "Stop"
-$version = "1.6.0"
+$version = "1.7.0"
 $mingwBin = "C:\Users\Dreitz\Desktop\Projects\Reload\Codigo\.tools\mingw\mingw64\bin"
 $makensis = "C:\Users\Dreitz\Desktop\Projects\Reload\Codigo\.tools\nsis\makensis.exe"
 if (Test-Path $mingwBin) { $env:PATH = "$mingwBin;$env:PATH" }
+# Lua 5.4 vendored (mlua) compila C con gcc/ar de MinGW; sin estas rutas absolutas falla con x86_64-w64-mingw32-ar.exe
+$env:CC = Join-Path $mingwBin "gcc.exe"
+$env:AR = Join-Path $mingwBin "ar.exe"
 $env:RUSTUP_TOOLCHAIN = "stable-x86_64-pc-windows-gnu"
 $argsList = @("build", "--target", "x86_64-pc-windows-gnu", "--offline")
 if ($Release -or $Installer) { $argsList += "--release" }
@@ -30,6 +33,7 @@ if ($Installer) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot "docs\DATA_PROVENANCE.md") -Destination (Join-Path $stage "docs") -Force
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot "docs\MEMORY_ENGINE.md") -Destination (Join-Path $stage "docs") -Force
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot "docs\TRAINERS_RESEARCH_1.6.md") -Destination (Join-Path $stage "docs") -Force
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot "docs\SCRIPT_ENGINE.md") -Destination (Join-Path $stage "docs") -Force
     $capturas = @(
         "crox-v1.6-splash.png",
         "crox-v1.6-home.png",
@@ -38,7 +42,9 @@ if ($Installer) {
         "crox-v1.6-mejores-momentos.png",
         "crox-v1.6-pulse.png",
         "crox-v1.6-pro-hero.png",
-        "crox-v1.6-pro-beneficios.png"
+        "crox-v1.6-pro-beneficios.png",
+        "crox-v1.7-configuracion-general.png",
+        "crox-v1.7-motor-hooks.png"
     )
     foreach ($cap in $capturas) {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot "docs\capturas\$cap") -Destination (Join-Path $stage "docs\capturas") -Force

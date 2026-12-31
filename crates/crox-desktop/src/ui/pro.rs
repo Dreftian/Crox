@@ -262,7 +262,7 @@ pub fn render(app: &mut CroxApp, ctx: &egui::Context) {
                         // ---------- Featured benefits with original banners ----------
                         ui.label(RichText::new(tr(lang, "Diseñado para jugar a tu manera", "Designed to play your way")).font(fid(25.0, FONT_BOLD)).color(Color32::WHITE));
                         ui.add_space(4.0);
-                        ui.add(egui::Label::new(RichText::new(tr(lang, "Funciones que ya viven en Crox 1.6 y que esta página Pro presenta con arte original.", "Features already living in Crox 1.6, presented here with original Pro artwork.")).font(fid(12.2, FONT_SEMI)).color(MUTED)).wrap());
+                        ui.add(egui::Label::new(RichText::new(tr(lang, "Funciones que ya viven en Crox 1.7 y que esta página Pro presenta con arte original.", "Features already living in Crox 1.6, presented here with original Pro artwork.")).font(fid(12.2, FONT_SEMI)).color(MUTED)).wrap());
                         ui.add_space(14.0);
                         let featured: [(Option<egui::TextureId>, &str, &str, &str, &str); 9] = [
                             (overlay_tid, "Controles interactivos en la app", "Interactive in-app controls", "Activa, pausa y ajusta cada mod con un clic, atajos F1–F12 y grupos plegables.", "Toggle, pause and tune every mod with clicks, F1–F12 hotkeys and collapsible groups."),
@@ -323,7 +323,7 @@ pub fn render(app: &mut CroxApp, ctx: &egui::Context) {
                             ui.add_space(12.0);
                         }
                         ui.add_space(8.0);
-                        ui.add(egui::Label::new(RichText::new("Crox 1.6.0 · Rust + egui · Sin compras reales dentro de la app · Página Pro original, sin arte de Wand.").font(fid(10.8, FONT_SEMI)).color(MUTED)).wrap());
+                        ui.add(egui::Label::new(RichText::new("Crox 1.7.0 · Rust + egui · Sin compras reales dentro de la app · Página Pro original, sin arte de Wand.").font(fid(10.8, FONT_SEMI)).color(MUTED)).wrap());
                         ui.add_space(28.0);
                     });
                 });

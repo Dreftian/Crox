@@ -9,3 +9,4 @@ windows-sys.workspace = true
 
 [dependencies]
 serde_json.workspace = true
+mlua.workspace = true

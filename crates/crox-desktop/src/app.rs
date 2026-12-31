@@ -319,6 +319,8 @@ pub struct CroxApp {
     pub dirty: bool,
     pub last_save: Instant,
     pub applied_theme: Option<WandTheme>,
+    pub startup_synced: Option<(bool, bool)>,
+    pub start_minimized_pending: bool,
 }
 
 impl CroxApp {
@@ -355,6 +357,8 @@ impl CroxApp {
         let initial_theme = state.settings.theme;
         let lan_ip = local_lan_ip();
         let art = ArtCache::load(&cc.egui_ctx);
+        let initial_theme_auto_start = state.settings.auto_start;
+        let initial_theme_start_min = state.settings.start_minimized;
         let mut app = Self {
             state,
             art,
@@ -441,6 +445,8 @@ impl CroxApp {
             dirty: true,
             last_save: Instant::now(),
             applied_theme: None,
+            startup_synced: Some((initial_theme_auto_start, initial_theme_start_min)),
+            start_minimized_pending: std::env::args().any(|a| a == "--minimized"),
         };
         app.apply_theme(&cc.egui_ctx, initial_theme);
         if phantom_on > 0 {
@@ -1140,6 +1146,23 @@ impl eframe::App for CroxApp {
             ui::splash::render(self, ctx);
             ctx.request_repaint_after(Duration::from_millis(16));
             return;
+        }
+        // Cerrar la ventana respeta el ajuste real: minimizar (sin cerrar el proceso) o salir.
+        if self.state.settings.close_behavior == crox_core::model::CloseBehavior::MinimizeToTray && ctx.input(|i| i.viewport().close_requested()) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
+        }
+        // Inicio automatico real: sincroniza HKCU Run solo cuando cambian los ajustes.
+        let startup_key = (self.state.settings.auto_start, self.state.settings.start_minimized);
+        if self.startup_synced != Some(startup_key) {
+            match crate::startup::sync(startup_key.0, startup_key.1) {
+                Ok(()) => { self.startup_synced = Some(startup_key); }
+                Err(e) => { self.startup_synced = Some(startup_key); self.notify(&format!("No se pudo actualizar el inicio automático: {e}"), true); }
+            }
+        }
+        if self.start_minimized_pending && !self.dirty {
+            self.start_minimized_pending = false;
+            ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
         }
         let wanted_zoom = if self.state.settings.large_text { 1.15_f32 } else { 1.0_f32 };
         if (ctx.zoom_factor() - wanted_zoom).abs() > 0.001 {

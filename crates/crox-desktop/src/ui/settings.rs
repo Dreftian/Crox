@@ -149,7 +149,7 @@ pub fn render_overlay(app: &mut CroxApp, ctx: &egui::Context) {
                 painter.text(upd.center(), Align2::CENTER_CENTER, tr(lang, "Buscar actualizaciones", "Check for updates"), fid(11.5, FONT_SEMI), col([224, 228, 235]));
                 if upd_resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
                     let channel = if app.state.settings.release_channel == "beta" { "Beta" } else { "Estable" };
-                    let msg = format!("Crox {} · canal {} · ya tienes la última versión.", env!("CARGO_PKG_VERSION"), channel);
+                    let msg = format!("Crox {} (canal {}). Esta compilación no tiene actualizador remoto: consulta las versiones publicadas en github.com/Dreftian/Crox/releases.", env!("CARGO_PKG_VERSION"), channel);
                     app.notify(&msg, false);
                 }
                 painter.text(Pos2::new(upd.right() + 14.0, upd.center().y), Align2::LEFT_CENTER, format!("v{}", env!("CARGO_PKG_VERSION")), fid(11.0, FONT_SEMI), col([212, 216, 223]));
@@ -359,13 +359,13 @@ fn slider_row(ui: &mut Ui, rect: Rect, id: &str, value: &mut f32, min: f32, max:
 fn general(app: &mut CroxApp, ui: &mut Ui, changed: &mut bool, lang: Language) {
     let close_before = app.state.settings.close_behavior;
     let mut close_tray = close_before == CloseBehavior::MinimizeToTray;
-    toggle_row(ui, tr(lang, "Cerrar en la bandeja", "Close to tray"), tr(lang, "Haz que Crox se minimice a la bandeja del sistema cuando cierres la aplicación.", "Make Crox minimize to the system tray when you close the application."), 92.0, "close_tray", &mut close_tray, changed);
+    toggle_row(ui, tr(lang, "Minimizar al cerrar", "Minimize on close"), tr(lang, "Al cerrar la ventana, Crox sigue activo y se minimiza a la barra de tareas (esta build no crea icono de bandeja).", "Closing the window keeps Crox running and minimizes it to the taskbar (this build does not create a tray icon)."), 92.0, "close_tray", &mut close_tray, changed);
     if close_tray != (close_before == CloseBehavior::MinimizeToTray) {
         app.state.settings.close_behavior = if close_tray { CloseBehavior::MinimizeToTray } else { CloseBehavior::Quit };
     }
     let s = &mut app.state.settings;
-    toggle_row(ui, tr(lang, "Iniciar Crox al iniciar sesión", "Launch Crox at sign-in"), tr(lang, "Iniciar Crox automáticamente cuando inicies sesión.", "Start Crox automatically when you sign in."), 92.0, "auto_start", &mut s.auto_start, changed);
-    toggle_row(ui, tr(lang, "Iniciar minimizado cuando se inicie automáticamente", "Start minimized on automatic launch"), tr(lang, "Iniciar Crox minimizado en la bandeja del sistema cuando se inicie automáticamente con Windows.", "Start Crox minimized to the system tray on automatic Windows startup."), 92.0, "start_min", &mut s.start_minimized, changed);
+    toggle_row(ui, tr(lang, "Iniciar Crox al iniciar sesión", "Launch Crox at sign-in"), tr(lang, "Registra Crox en el inicio de Windows para tu usuario (HKCU Run).", "Registers Crox in Windows startup for your user (HKCU Run)."), 92.0, "auto_start", &mut s.auto_start, changed);
+    toggle_row(ui, tr(lang, "Iniciar minimizado al arrancar con Windows", "Start minimized on automatic launch"), tr(lang, "El inicio automático añade --minimized y Crox arranca en la barra de tareas.", "Automatic startup adds --minimized so Crox starts minimized to the taskbar."), 92.0, "start_min", &mut s.start_minimized, changed);
 
     row(ui, tr(lang, "Idioma", "Language"), tr(lang, "Cambia el idioma de la aplicación.", "Change the application language."), 86.0, |ui, rect| {
         let narrow = rect.width() < 560.0;
@@ -378,7 +378,7 @@ fn general(app: &mut CroxApp, ui: &mut Ui, changed: &mut bool, lang: Language) {
             *changed = true;
         }
     });
-    row(ui, tr(lang, "Canal de lanzamientos", "Release channel"), tr(lang, "Prueba nuevas novedades antes de que estén disponibles para el resto del mundo.", "Try new features before they are available to everyone else."), 86.0, |ui, rect| {
+    row(ui, tr(lang, "Canal de lanzamientos", "Release channel"), tr(lang, "Preferencia local informativa: esta build no descarga canales Beta ni actualizaciones automáticas.", "Local informational preference: this build does not download Beta channels or automatic updates."), 86.0, |ui, rect| {
         let narrow = rect.width() < 560.0;
         let cur = if app.state.settings.release_channel == "beta" { "Beta" } else { "Estable" };
         let opts = vec![(0usize, "Estable".to_string()), (1, "Beta".to_string())];
@@ -390,8 +390,8 @@ fn general(app: &mut CroxApp, ui: &mut Ui, changed: &mut bool, lang: Language) {
     });
     let s = &mut app.state.settings;
     let narrow_general = ui.available_width() < 560.0;
-    let discord_es = if narrow_general { "Comparte tu actividad de juego en Discord. Revisa la privacidad de Discord para controlar quién la ve." } else { "Comparte los juegos a los que juegas a través de Crox, el tiempo transcurrido, la marca Crox y enlaces a juegos o mapas. Revisa el aviso antes de empezar a compartir. La configuración de privacidad de Discord controla quién puede ver tu actividad." };
-    let discord_en = if narrow_general { "Share your game activity on Discord. Review Discord privacy settings to control who can see it." } else { "Share the games you play through Crox, elapsed time, the Crox brand and links to games or maps. Check the notice before sharing. Discord privacy settings control who can see your activity." };
+    let discord_es = "Preferencia local guardada en tu perfil. Esta build no se conecta a Discord Rich Presence ni publica tu actividad.";
+    let discord_en = "Local preference saved in your profile. This build does not connect to Discord Rich Presence or publish your activity.";
     toggle_row(ui, tr(lang, "Compartir actividad de juego en Discord", "Share game activity on Discord"), tr(lang, discord_es, discord_en), if narrow_general { 98.0 } else { 108.0 }, "discord", &mut s.discord_presence, changed);
 
     row(ui, tr(lang, "Configuración de privacidad", "Privacy settings"), tr(lang, "Gestiona tu configuración de privacidad y ejerce tus derechos de privacidad, incluyendo exclusiones. Todos tus datos se guardan solo en este equipo.", "Manage your privacy settings and exercise your privacy rights, including opt-outs. All your data stays on this computer."), 96.0, |ui, rect| {

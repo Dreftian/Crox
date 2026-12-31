@@ -512,6 +512,7 @@ impl CroxApp {
             "map:re4" => {
                 if let Some(g) = self.state.games.iter().find(|g| g.steam_app_id == Some(2050650)) {
                     self.selected_map_game = g.id.clone();
+                    self.map_explorer = true;
                 }
                 self.route = Route::Maps;
             }

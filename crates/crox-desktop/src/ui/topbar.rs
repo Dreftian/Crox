@@ -219,14 +219,14 @@ pub fn render(app: &mut CroxApp, ctx: &egui::Context) {
                 Align2::CENTER_CENTER,
                 if app.state.pro_demo_active { "PLAN" } else { "ASISTENCIA" },
                 fid(6.8, FONT_BOLD),
-                Color32::WHITE,
+                Color32::from_rgb(30, 39, 52),
             );
             painter.text(
                 egui::pos2(pill_rect.left() + 31.0, pill_rect.center().y + 4.0),
                 Align2::CENTER_CENTER,
                 if app.state.pro_demo_active { "PRO" } else { "DE CROX" },
                 fid(6.8, FONT_BOLD),
-                Color32::WHITE,
+                Color32::from_rgb(30, 39, 52),
             );
             painter.text(
                 egui::pos2((white_left + pill_rect.right()) * 0.5, pill_rect.center().y),

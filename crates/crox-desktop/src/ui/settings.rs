@@ -246,7 +246,16 @@ fn row(ui: &mut Ui, title: &str, desc: &str, height: f32, control: impl FnOnce(&
         let galley = p.layout(desc.to_owned(), fid(11.0, FONT_UI), MUTED, desc_max);
         p.galley(Pos2::new(rect.left() + 4.0, rect.top() + 33.0), galley, MUTED);
     } else {
-        p.text(Pos2::new(rect.left() + 4.0, rect.top() + 18.0), Align2::LEFT_TOP, title, fid(16.0, FONT_SEMI), WHITE);
+        let mut tx = rect.left() + 4.0;
+        let mut display_title = title;
+        if let Some(rest) = title.strip_prefix("BETA · ") {
+            let pill = Rect::from_min_size(Pos2::new(tx, rect.top() + 20.0), Vec2::new(38.0, 18.0));
+            p.rect_filled(pill, 4.0, col([0, 199, 242]));
+            p.text(pill.center(), Align2::CENTER_CENTER, "BETA", fid(9.6, FONT_EXTRA), Color32::from_rgb(10, 16, 22));
+            tx += 45.0;
+            display_title = rest;
+        }
+        p.text(Pos2::new(tx, rect.top() + 18.0), Align2::LEFT_TOP, display_title, fid(16.0, FONT_SEMI), WHITE);
         let galley = p.layout(desc.to_owned(), fid(12.2, FONT_UI), MUTED, (rect.width() * 0.62).max(280.0));
         p.galley(Pos2::new(rect.left() + 4.0, rect.top() + 45.0), galley, MUTED);
     }
@@ -581,6 +590,7 @@ fn personalization(app: &mut CroxApp, ui: &mut Ui, changed: &mut bool, lang: Lan
 }
 
 fn highlights(app: &mut CroxApp, ui: &mut Ui, changed: &mut bool, lang: Language) {
+    ui.add_space(16.0);
     section_title(ui, tr(lang, "Momentos destacados instantáneos", "Instant highlights"), tr(lang, "Captura tus mejores momentos a demanda con un atajo de teclado.", "Capture your best moments on demand with a hotkey."));
     {
         let s = &mut app.state.settings;
@@ -603,7 +613,7 @@ fn highlights(app: &mut CroxApp, ui: &mut Ui, changed: &mut bool, lang: Language
     });
     {
         let s = &mut app.state.settings;
-        toggle_row(ui, tr(lang, "Activar pines destacados en el mapa", "Enable highlight pins on the map"), tr(lang, "Crea automáticamente pines en el mapa donde has capturado un momento destacado. Solo compatible con juegos con Ubicación en directo y un mapa.", "Automatically pins highlights on the map. Only for games with live location and map support."), 98.0, "highlight_pins_on_map", &mut s.highlight_pins_on_map, changed);
+        toggle_row(ui, tr(lang, "Activar pines destacados en el mapa", "Enable highlight pins on the map"), tr(lang, "Crea automáticamente pines en el mapa donde has capturado un momento destacado.\n⚠ Nota: Solo compatible con juegos con Ubicación en directo y un mapa.", "Automatically pins highlights on the map.\n⚠ Note: Only for games with live location and map support."), 106.0, "highlight_pins_on_map", &mut s.highlight_pins_on_map, changed);
     }
     ui.add_space(14.0);
     section_title(ui, tr(lang, "Destacados automáticos", "Automatic highlights"), tr(lang, "Deja que Crox capture tus mejores momentos automáticamente.", "Let Crox capture your best moments automatically."));

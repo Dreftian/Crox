@@ -54,12 +54,13 @@ fn draw_grid(ui: &mut egui::Ui, art: &ArtCache, pal: &ThemePalette, lang: Langua
     let ih = cw * 215.0 / 460.0;
     for chunk in items.chunks(cols) {
         ui.horizontal_top(|ui| {
+            ui.spacing_mut().item_spacing.x = 0.0;
             for (j, it) in chunk.iter().enumerate() {
                 if j > 0 { ui.add_space(gap); }
                 ui.allocate_ui_with_layout(Vec2::new(cw, ih + 44.0), Layout::top_down(Align::Min), |ui| {
                     ui.set_width(cw);
                     let (r, _) = ui.allocate_exact_size(Vec2::new(cw, ih), Sense::hover());
-                    if let Some(tid) = it.app_id.and_then(|id| art.cover(id)) {
+                    if let Some(tid) = it.app_id.and_then(|id| art.row(id).or_else(|| art.cover(id))) {
                         egui::Image::new(egui::load::SizedTexture::new(tid, r.size())).fit_to_exact_size(r.size()).corner_radius(CornerRadius::same(10)).paint_at(ui, r);
                     } else {
                         ui.painter().rect_filled(r, 10.0, col(it.accent));

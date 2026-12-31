@@ -70,16 +70,16 @@ fn is_wand_map_game(game: &Game) -> bool {
 fn map_names(game: &Game) -> Vec<&'static str> {
     match appid(game) {
         2050650 => vec!["Village", "Castillo", "Isla"],
-        3764200 => vec!["Raccoon City — Centro", "Raccoon City — Este", "Hospital San Miguel", "Subterráneo", "Laboratorio", "Estación central"],
+        3764200 => vec!["Raccoon City — Centro", "Raccoon City — Este", "Hospital San Miguel", "Subterráneo", "Laboratorio", "Estación central", "Alcantarillas", "Torre del reloj"],
         2531310 => vec!["Seattle — Día 1", "Seattle — Día 2", "Jackson"],
         3378960 => vec!["Refugio", "Ruinas de la capital", "Dominio"],
         287290 => vec!["Prisión de la isla", "Centro de detención", "Bosque", "Pesquero"],
         2373990 => vec!["Mazmorra inicial", "Puerta roja", "Gremio"],
         2246340 => vec!["Planicies de Windward", "Bosque Scarlet", "Cañón Oilwell", "Ciudad Kunafa"],
-        2515020 => vec!["Rosaria", "Sanbreque", "Dhalmekia"],
+        2515020 => vec!["Rosaria", "Sanbreque", "Dhalmekia", "Waloed", "Twinside", "Iron Kingdom"],
         2651280 => vec!["Nueva York — Centro", "Queens", "Brooklyn"],
         1196590 => vec!["Village", "Castillo Dimitrescu", "Casa Beneviento"],
-        2909400 => vec!["Costa del Corel", "Junon", "Nibel"],
+        2909400 => vec!["Grasslands", "Junon", "Costa del Sol", "Corel", "Gongaga", "Cosmo Canyon", "Nibel", "Temple of the Ancients", "Gold Saucer"],
         1030840 => vec!["Lost Heaven — Little Italy", "Chinatown", "Works Quarter"],
         1817190 => vec!["Nueva York — Harlem", "Financial District", "Brooklyn Visions"],
         _ => vec!["Mapa principal", "Zona secundaria", "Área secreta"],
@@ -137,8 +137,8 @@ fn build_pois(appid: u32, map_idx: usize) -> Vec<Poi> {
 }
 
 fn chip(ui: &mut Ui, p: &ThemePalette, label: &str, active: bool) -> bool {
-    let fill = if active { col(p.accent).gamma_multiply(0.95) } else { col(p.surface_alt) };
-    let fg = if active { col(p.accent_text) } else { col(p.text_primary) };
+    let fill = if active { Color32::from_rgb(228, 232, 238) } else { col(p.surface_alt) };
+    let fg = if active { Color32::from_rgb(20, 22, 26) } else { col(p.text_primary) };
     ui.add(egui::Button::new(RichText::new(label).font(fid(12.2, FONT_BOLD)).color(fg)).fill(fill).stroke(Stroke::new(1.0_f32, if active { Color32::TRANSPARENT } else { col(p.border) })).corner_radius(CornerRadius::same(15)).min_size(Vec2::new(0.0, 30.0))).clicked()
 }
 

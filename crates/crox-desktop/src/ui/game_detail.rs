@@ -1664,8 +1664,8 @@ pub fn render(app: &mut CroxApp, ui: &mut Ui, game_id: &str) {
                 ry += 94.0;
             }
             if ry + 54.0 < banner.top() {
-                let players = if game.players_label.trim().is_empty() { "10 k+" } else { game.players_label.as_str() };
-                let creator = if game.creator.trim().is_empty() { "Crox" } else { game.creator.as_str() };
+                let players = if game.players_label.trim().is_empty() || game.players_label.starts_with("AppID") { "— (sin backend)" } else { game.players_label.as_str() };
+                let creator = if game.creator.trim().is_empty() || game.creator == "Crox Catalog" { "Perfil local · Crox" } else { game.creator.as_str() };
                 rp.text(pos2(lower.left() + 14.0, ry + 8.0), Align2::LEFT_CENTER, format!("{}  {players}", crox_core::i18n::tr(lang, "Jugado por", "Played by")), fid(11.0, FONT_SEMI), rgba(255, 255, 255, 155));
                 rp.text(pos2(lower.left() + 14.0, ry + 26.0), Align2::LEFT_CENTER, format!("{}  {creator}", crox_core::i18n::tr(lang, "Creado por", "Created by")), fid(11.0, FONT_SEMI), rgba(255, 255, 255, 155));
                 rp.text(pos2(lower.left() + 14.0, ry + 44.0), Align2::LEFT_CENTER, crox_core::i18n::tr(lang, "¿Tienes una pregunta?  Debate ↗", "Got a question?  Discuss ↗"), fid(10.6, FONT_SEMI), rgba(255, 255, 255, 120));

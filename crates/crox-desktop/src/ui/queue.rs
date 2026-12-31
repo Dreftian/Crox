@@ -170,10 +170,10 @@ pub fn render(app: &mut CroxApp, ui: &mut egui::Ui) {
     painter.circle_filled(hr.right_top() + Vec2::new(-80.0, 30.0), 74.0, Color32::from_rgba_unmultiplied(170, 110, 255, 26));
     if avail >= 620.0 {
         if let Some(tid) = app.art.wand_rocket.as_ref().map(|t| t.id()) {
-            let rr = Rect::from_min_size(hr.right_top() + Vec2::new(-192.0, 4.0), Vec2::new(186.0, 186.0));
+            let rr = Rect::from_min_size(hr.right_top() + Vec2::new(-234.0, -8.0), Vec2::new(224.0, 224.0));
             painter.image(tid, rr, Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), Color32::WHITE);
         } else {
-            draw_rocket(ui, hr.right_top() + Vec2::new(-84.0, 70.0), 0.82);
+            draw_rocket(ui, hr.right_top() + Vec2::new(-96.0, 62.0), 0.96);
         }
     }
     // borde inferior sutil a sangre (sin caja redondeada cerrada como en Wand)

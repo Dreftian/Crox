@@ -200,28 +200,6 @@ pub fn render(app: &mut CroxApp, ui: &mut egui::Ui) {
     let mut rescan = false;
     let mut backup = false;
 
-    // ---------- Community rail (Wand 12.82 layout) ----------
-    ui.horizontal(|ui| {
-        ui.label(RichText::new(tr(lang, "Popular en la comunidad", "Popular in the community")).font(fid(15.0, FONT_BOLD)).color(col(p.text_primary)));
-        ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
-            if accent_button(ui, &p, tr(lang, "+ Registrar highlight", "+ Log highlight"), Vec2::new(146.0, 30.0)) { register_manual = true; }
-            if ui.add(egui::Button::new(RichText::new(tr(lang, "Abrir carpeta", "Open folder")).font(fid(11.0, FONT_SEMI)).color(col(p.text_muted))).fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0_f32, col(p.border))).corner_radius(CornerRadius::same(10)).min_size(Vec2::new(0.0, 28.0))).clicked() {
-                let _ = crox_process::open_folder(&app.state.settings.capture_folder, true);
-            }
-        });
-    });
-    ui.add_space(12.0);
-    let avail = ui.available_width();
-    let comm_w = if avail >= 720.0 { 318.0 } else { (avail - 16.0).max(220.0) };
-    egui::ScrollArea::horizontal().id_salt("crox_clips_community_scroll").scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden).show(ui, |ui| {
-        ui.horizontal_top(|ui| {
-            for idx in 0..COMMUNITY.len() {
-                if idx > 0 { ui.add_space(18.0); }
-                draw_community_card(ui, app, &p, lang, idx, comm_w);
-            }
-        });
-    });
-    ui.add_space(26.0);
     ui.label(RichText::new(tr(lang, "Tus mejores momentos", "Your highlights")).font(fid(30.0, FONT_BOLD)).color(col(p.text_primary)));
     ui.add_space(12.0);
     // Search pill + Ir button + grid/list switches.
@@ -351,6 +329,28 @@ pub fn render(app: &mut CroxApp, ui: &mut egui::Ui) {
         if visible.is_empty() { card(ui, &p, |ui| { ui.label(RichText::new(tr(lang, "No hay momentos que coincidan con los filtros.", "No highlights match these filters.")).color(col(p.text_muted))); }); }
         for clip in visible { draw_clip_row(app, ui, &p, lang, clip, &mut actions); ui.add_space(6.0); }
     }
+    ui.add_space(14.0);
+    // ---------- Community rail (below highlights, matching Wand 12.82) ----------
+    ui.horizontal(|ui| {
+        ui.label(RichText::new(tr(lang, "Popular en la comunidad", "Popular in the community")).font(fid(15.0, FONT_BOLD)).color(col(p.text_primary)));
+        ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
+            if accent_button(ui, &p, tr(lang, "+ Registrar highlight", "+ Log highlight"), Vec2::new(146.0, 30.0)) { register_manual = true; }
+            if ui.add(egui::Button::new(RichText::new(tr(lang, "Abrir carpeta", "Open folder")).font(fid(11.0, FONT_SEMI)).color(col(p.text_muted))).fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0_f32, col(p.border))).corner_radius(CornerRadius::same(10)).min_size(Vec2::new(0.0, 28.0))).clicked() {
+                let _ = crox_process::open_folder(&app.state.settings.capture_folder, true);
+            }
+        });
+    });
+    ui.add_space(12.0);
+    let avail = ui.available_width();
+    let comm_w = if avail >= 720.0 { 318.0 } else { (avail - 16.0).max(220.0) };
+    egui::ScrollArea::horizontal().id_salt("crox_clips_community_scroll").scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden).show(ui, |ui| {
+        ui.horizontal_top(|ui| {
+            for idx in 0..COMMUNITY.len() {
+                if idx > 0 { ui.add_space(18.0); }
+                draw_community_card(ui, app, &p, lang, idx, comm_w);
+            }
+        });
+    });
     ui.add_space(14.0);
 
     // ---------- Local preview modal ----------

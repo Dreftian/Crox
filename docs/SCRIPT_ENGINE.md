@@ -73,3 +73,8 @@ Junto con los tres parches de datos (Salud, BP, Oro) el perfil RE2 expone **7 de
 ## Integración con la interfaz
 
 El motor Lua y los hooks son la base de ejecución para futuros scripts y mods. En 1.7 los scripts se ejecutan mediante el ejemplo CLI y las pruebas; la interfaz aún no incluye un editor/gestor de scripts ni un formato de mod Lua declarativo. No se ha copiado ni ejecutado ninguna DLL propietaria de Wand/WeMod.
+
+
+## Consola Lua integrada (Crox 1.9.0)
+
+Menú de perfil → Scripts Lua. Editor, ejemplos de sandbox y lectura de salud RE2, botón Ejecutar y salida coloreada. Con el motor conectado, `LuaEngine::run_for_process(pid, steam_app_id, fuente)` escribe/lee la memoria del perfil verificado; sin sesión, `LuaEngine::eval(fuente)` ejecuta solo Lua puro en el sandbox. Captura de validación: `docs/capturas/crox-v1.9-scripts-lua.png` (base=4194304 leída del PID 548 real). Limitación: sin timeout de instrucciones en la consola; los bucles infinitos pueden bloquear la interfaz. El motor sigue limitado a RE Revelations 2 Steam 287290 v5.00 x86.

@@ -1,17 +1,17 @@
-# Crox 1.8.2
+# Crox 1.9.0
 
 **Tus juegos. Tus mods. Sin límites.**  
 Aplicación de escritorio nativa para Windows escrita en **Rust** (egui/eframe), con una landing web en **React + JSX** y una página **Crox Pro** original. Inspirada en la experiencia de usuario de Wand 12.82.0, sin Electron ni dependencias de su backend.
 
-[![Release](https://img.shields.io/badge/release-v1.8.2-39d8d9)](https://github.com/Dreftian/Crox/releases/tag/v1.8.2)
+[![Release](https://img.shields.io/badge/release-v1.9.0-39d8d9)](https://github.com/Dreftian/Crox/releases/tag/v1.9.0)
 [![Rust](https://img.shields.io/badge/Rust-1.85%2B%20%7C%20Windows%20x64-ea5b1c)](https://github.com/Dreftian/Crox)
 [![Tests](https://img.shields.io/badge/tests-33%20passing-34d399)](https://github.com/Dreftian/Crox/actions)
 [![License](https://img.shields.io/badge/license-MIT-7c5cff)](LICENSE)
 
 - **Repositorio:** https://github.com/Dreftian/Crox
 - **Landing (GitHub Pages):** https://dreftian.github.io/Crox/
-- **Instalador:** [Crox-Setup-1.8.2.exe](https://github.com/Dreftian/Crox/releases/download/v1.7.0/Crox-Setup-1.8.2.exe) — tamaños y SHA-256 exactos en la página de la release
-- **ZIP portable:** [Crox-1.8.2-portable-win64.zip](https://github.com/Dreftian/Crox/releases/download/v1.7.0/Crox-1.8.2-portable-win64.zip)
+- **Instalador:** [Crox-Setup-1.9.0.exe](https://github.com/Dreftian/Crox/releases/download/v1.7.0/Crox-Setup-1.9.0.exe) — tamaños y SHA-256 exactos en la página de la release
+- **ZIP portable:** [Crox-1.9.0-portable-win64.zip](https://github.com/Dreftian/Crox/releases/download/v1.7.0/Crox-1.9.0-portable-win64.zip)
 
 > ### Estado real del motor en Crox 1.7.0 (leer primero)
 > Crox 1.7 añade a su motor nativo en Rust **hooks inline x86 propios** y un **intérprete Lua 5.4 embebido**. En **Resident Evil Revelations 2 (Steam v5.00, x86)** hay **7 de 8 controles habilitados**:
@@ -22,6 +22,13 @@ Aplicación de escritorio nativa para Windows escrita en **Rust** (egui/eframe),
 > Crox **no usa DLL empaquetadas de Wand/WeMod, no elude autenticación ni pagos y no inyecta una DLL en el juego**. Crox Pro es una demostración local sin cobros. Los scripts Lua se ejecutan desde la CLI/ejemplos; todavía no hay editor dentro de la app ni límite de instrucciones.
 
 ---
+
+## Novedades de Crox 1.9.0 — consola Lua integrada
+
+- **Consola Lua 5.4 dentro de la app:** menú de perfil → **Scripts Lua** abre un editor con ejecución, ejemplos y salida. Usa el sandbox ya incluido en `crox-process` (sin `os`, `io`, `package`, `debug`, `load`, `require`; máximo 256 KB) y la tabla `crox` (`base()`, `read_u32/read_u64`, `write_u32/write_u64` con cadenas de punteros verificadas y `log()`).
+- **Modo conectado:** si hay una sesión del motor real activa, los scripts se ejecutan contra el proceso del perfil verificado (RE Revelations 2 v5.00) con relectura de cada escritura. Sin sesión, funciona como sandbox Lua puro. En la validación con PID 548 el script leyó `base=4194304`; la lectura de salud devolvió el error honesto de puntero intermedio nulo porque el proceso estaba en el menú principal (sin etapa cargada).
+- **Límite conocido:** la ejecución corre en el hilo de la interfaz y todavía no tiene timeout de instrucciones; la propia consola avisa «evita bucles infinitos».
+- Captura: [docs/capturas/crox-v1.9-scripts-lua.png](docs/capturas/crox-v1.9-scripts-lua.png).
 
 ## Novedades de Crox 1.8.2 — ajustes visuales y juegos sin mods
 

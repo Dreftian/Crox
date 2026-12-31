@@ -734,6 +734,7 @@ pub fn render_modals(app: &mut CroxApp, ctx: &egui::Context) {
     }
 
     render_profile_menu(app, ctx);
+    crate::ui::lua_console::render(app, ctx);
     crate::ui::settings::render_overlay(app, ctx);
 }
 
@@ -745,6 +746,7 @@ enum ProfileAction {
     Discord,
     Rewards,
     Feedback,
+    Lua,
     Settings,
 }
 
@@ -768,7 +770,7 @@ fn render_profile_menu(app: &mut CroxApp, ctx: &egui::Context) {
                 close = true;
             }
             let width = 290.0;
-            let height = 352.0;
+            let height = 392.0;
             let rect = Rect::from_min_size(
                 Pos2::new(screen.right() - 42.0 - width, 60.0),
                 Vec2::new(width, height),
@@ -813,6 +815,8 @@ fn render_profile_menu(app: &mut CroxApp, ctx: &egui::Context) {
             y += 16.0;
             draw_row(ui, y, 38.0, "help", tr(lang, "Ayuda", "Help"), "help", true, false, ProfileAction::Help, &mut action);
             y += 40.0;
+            draw_row(ui, y, 38.0, "lua", tr(lang, "Scripts Lua", "Lua scripts"), "chat", false, false, ProfileAction::Lua, &mut action);
+            y += 40.0;
             draw_row(ui, y, 38.0, "steam", tr(lang, "Conectar a Steam", "Connect to Steam"), "steam", false, false, ProfileAction::Steam, &mut action);
             y += 40.0;
             draw_row(ui, y, 38.0, "discord", "Discord", "discord", true, false, ProfileAction::Discord, &mut action);
@@ -844,6 +848,9 @@ fn render_profile_menu(app: &mut CroxApp, ctx: &egui::Context) {
             }
             ProfileAction::Rewards => {
                 app.show_pro_modal = true;
+            }
+            ProfileAction::Lua => {
+                app.show_lua_console = true;
             }
             ProfileAction::Feedback => {
                 let text = format!("Crox {} · Comentarios: ", env!("CARGO_PKG_VERSION"));

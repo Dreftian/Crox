@@ -3,6 +3,7 @@ pub mod clips;
 pub mod game_detail;
 pub mod home;
 pub mod library;
+pub mod lua_console;
 pub mod maps;
 pub mod overlay;
 pub mod processes;

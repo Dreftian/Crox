@@ -2,7 +2,7 @@
 !include "LogicLib.nsh"
 
 !define APP_NAME "Crox"
-!define APP_VERSION "1.8.2"
+!define APP_VERSION "1.9.0"
 !define APP_PUBLISHER "Dreitz"
 !define APP_EXE "Crox.exe"
 !define APP_UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_NAME}"

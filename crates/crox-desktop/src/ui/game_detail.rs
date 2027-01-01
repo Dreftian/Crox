@@ -732,10 +732,15 @@ fn render_help_popover(app: &mut CroxApp, ctx: &egui::Context, lang: crox_core::
 }
 
 fn render_dots_popover(app: &mut CroxApp, ctx: &egui::Context, lang: crox_core::model::Language, game_id: &str, anchor: Rect, close: &mut bool, ui_id: egui::Id) {
-    let off_key = ui_id.with(("gd_hotkeys_off", game_id.to_owned()));
-    let hide_key = ui_id.with(("gd_hide_sidebar", game_id.to_owned()));
-    let mut off = ctx.memory(|m| m.data.get_temp::<bool>(off_key).unwrap_or(false));
-    let mut hide = ctx.memory(|m| m.data.get_temp::<bool>(hide_key).unwrap_or(false));
+    let _ = ui_id;
+    let Some(game_snap) = app.state.find_game(game_id).cloned() else { return; };
+    let mut off = game_snap.game_hotkeys_disabled;
+    let mut hide = game_snap.hide_in_sidebar;
+    let store_label = game_snap.store_badge();
+    let compat_status = game_snap.effective_compat_status();
+    let compat_badge = compat_status.label(lang);
+    let presets_count = format!("{}", game_snap.presets.len());
+    let launch_label = if game_snap.launch_args.trim().is_empty() { "—" } else { "CLI" };
     let mut dirty = false;
     let shown = egui::Area::new(egui::Id::new("crox_gd_dots_popover"))
         .order(egui::Order::Foreground)
@@ -749,15 +754,25 @@ fn render_dots_popover(app: &mut CroxApp, ctx: &egui::Context, lang: crox_core::
                 .show(ui, |ui| {
                     ui.set_width(300.0);
                     ui.spacing_mut().item_spacing = vec2(0.0, 1.0);
-                    if pop_row(ui, crox_core::i18n::tr(lang, "Fuente del juego", "Game source"), "STEAM", false) {
-                        app.notify(crox_core::i18n::tr(lang, "Fuente del juego: STEAM.", "Game source: STEAM."), false);
+                    if pop_row(ui, crox_core::i18n::tr(lang, "Fuente del juego", "Game source"), store_label, false) {
+                        *close = true;
+                        app.open_launch_options(game_id);
                     }
-                    if pop_row(ui, crox_core::i18n::tr(lang, "Versión de los mods", "Mods version"), crox_core::i18n::tr(lang, "ÚLTIMA", "LATEST"), false) {
-                        app.notify(crox_core::i18n::tr(lang, "Versión de los mods: última disponible.", "Mods version: latest available."), false);
+                    if pop_row(ui, crox_core::i18n::tr(lang, "Compatibilidad", "Compatibility"), compat_badge, false) {
+                        *close = true;
+                        app.show_changelog_modal = true;
                     }
                     if pop_row(ui, crox_core::i18n::tr(lang, "Registro de cambios", "Changelog"), "", false) {
                         *close = true;
-                        app.notify(crox_core::i18n::tr(lang, "Sin cambios recientes para este juego.", "No recent changes for this game."), false);
+                        app.show_changelog_modal = true;
+                    }
+                    if pop_row(ui, crox_core::i18n::tr(lang, "Presets de mods", "Mod presets"), &presets_count, false) {
+                        *close = true;
+                        app.open_presets(game_id);
+                    }
+                    if pop_row(ui, crox_core::i18n::tr(lang, "Opciones de lanzamiento", "Launch options"), launch_label, false) {
+                        *close = true;
+                        app.open_launch_options(game_id);
                     }
                     pop_divider(ui);
                     let mut auto_hl = app.state.settings.auto_highlights_enabled;
@@ -777,14 +792,28 @@ fn render_dots_popover(app: &mut CroxApp, ctx: &egui::Context, lang: crox_core::
                         dirty = true;
                     }
                     if pop_toggle(ui, crox_core::i18n::tr(lang, "Desactivar atajos de teclado en este juego", "Disable shortcuts for this game"), &mut off) {
-                        ctx.memory_mut(|m| m.data.insert_temp(off_key, off));
+                        if let Some(g) = app.state.find_game_mut(game_id) { g.game_hotkeys_disabled = off; }
+                        dirty = true;
+                    }
+                    if pop_row(ui, crox_core::i18n::tr(lang, "Restablecer todos los atajos", "Reset all shortcuts"), "", false) {
+                        *close = true;
+                        app.reset_game_hotkeys(game_id);
+                    }
+                    if pop_row(ui, crox_core::i18n::tr(lang, "Limpiar todos los atajos", "Clear all shortcuts"), "", false) {
+                        *close = true;
+                        app.clear_game_hotkeys(game_id);
                     }
                     if pop_row(ui, crox_core::i18n::tr(lang, "Crear acceso directo en el escritorio", "Create desktop shortcut"), "", false) {
                         *close = true;
                         app.notify(crox_core::i18n::tr(lang, "Acceso directo creado en el escritorio.", "Desktop shortcut created."), false);
                     }
                     if pop_toggle(ui, crox_core::i18n::tr(lang, "Ocultar en la barra lateral", "Hide from sidebar"), &mut hide) {
-                        ctx.memory_mut(|m| m.data.insert_temp(hide_key, hide));
+                        if let Some(g) = app.state.find_game_mut(game_id) { g.hide_in_sidebar = hide; }
+                        dirty = true;
+                    }
+                    if pop_row(ui, crox_core::i18n::tr(lang, "Diagnóstico de entorno", "Environment diagnostics"), "", false) {
+                        *close = true;
+                        app.show_diagnostics_modal = true;
                     }
                     pop_divider(ui);
                     if pop_row(ui, crox_core::i18n::tr(lang, "Restablecer", "Reset"), "", false) {
@@ -793,12 +822,10 @@ fn render_dots_popover(app: &mut CroxApp, ctx: &egui::Context, lang: crox_core::
                         app.state.settings.auto_highlights_enabled = true;
                         app.state.settings.overlay_enabled = true;
                         app.state.settings.save_mods_enabled = true;
-                        off = false;
-                        hide = false;
-                        ctx.memory_mut(|m| {
-                            m.data.insert_temp(off_key, false);
-                            m.data.insert_temp(hide_key, false);
-                        });
+                        if let Some(g) = app.state.find_game_mut(game_id) {
+                            g.game_hotkeys_disabled = false;
+                            g.hide_in_sidebar = false;
+                        }
                         app.mark_dirty();
                         app.notify(crox_core::i18n::tr(lang, "Ajustes de la ficha restablecidos.", "Game page settings reset."), false);
                     }
@@ -1511,7 +1538,22 @@ pub fn render(app: &mut CroxApp, ui: &mut Ui, game_id: &str) {
             let content_x = cover.right() + 20.0;
             let title_max = (header_rect.right() - content_x - 16.0).max(80.0);
             let title_galley = truncated_galley(&painter, &game.title, fid(26.0, FONT_BOLD), WHITE, title_max);
+            let title_w = title_galley.size().x;
             painter.galley(pos2(content_x, hy + 12.0), title_galley, WHITE);
+            let (compat_col, compat_txt) = crate::ui::game_tools::compat_visuals(game.effective_compat_status(), lang);
+            let pill_x = content_x + title_w + 12.0;
+            let pill_g = painter.layout_no_wrap(compat_txt.to_owned(), fid(10.2, FONT_BOLD), compat_col);
+            let pill_w = pill_g.size().x + 18.0;
+            if pill_x + pill_w <= header_rect.right() - 8.0 {
+                let pill_r = Rect::from_min_size(pos2(pill_x, hy + 18.0), vec2(pill_w, 22.0));
+                let pill_resp = ui.interact(pill_r, ui.id().with("gd_compat_pill"), Sense::click());
+                painter.rect_filled(pill_r, 11.0, rgba(16, 18, 24, if pill_resp.hovered() { 230 } else { 190 }));
+                painter.rect_stroke(pill_r, 11.0, Stroke::new(1.0_f32, compat_col), StrokeKind::Inside);
+                painter.galley(pos2(pill_r.left() + 9.0, pill_r.center().y - pill_g.size().y * 0.5), pill_g, compat_col);
+                if pill_resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(crox_core::i18n::tr(lang, "Ver compatibilidad y registro de cambios", "View compatibility and changelog")).clicked() {
+                    app.show_changelog_modal = true;
+                }
+            }
 
             let ctrl_y = hy + 79.0;
             // Jugar + chevron unidos visualmente en una sola cápsula (como Wand).
@@ -2224,7 +2266,7 @@ pub fn render(app: &mut CroxApp, ui: &mut Ui, game_id: &str) {
             );
             let rp = re.painter().clone();
             let lower_top: f32;
-            if game.features.map {
+            if game.features.map && app.state.settings.maps_enabled {
                 // Juegos con mapa (8): miniatura 400×140 con el map_bg real o mapa táctico vectorial.
                 let thumb_h = 140.0_f32;
                 let thumb = Rect::from_min_size(right_rect.min, vec2(right_rect.width(), thumb_h));

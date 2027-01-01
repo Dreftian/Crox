@@ -1,6 +1,6 @@
 use crate::model::{
-    AppSettings, AppState, ClipEntry, Game, GameFeatures, MapPin, ModCategory, ModEntry, ModKind,
-    QueueItem,
+    AppSettings, AppState, ChangelogEntry, ClipEntry, CompatStatus, Game, GameFeatures, MapPin,
+    ModCategory, ModEntry, ModKind, QueueItem,
 };
 
 pub const CURATED_STEAM_IDS: [u32; 13] = [
@@ -21,6 +21,7 @@ fn toggle(id: &str, es: &str, en: &str, des: &str, den: &str, cat: ModCategory, 
         description_en: den.into(),
         category: cat,
         hotkey: hk.into(),
+        default_hotkey: hk.into(),
         pinned: false,
         tier,
         kind: ModKind::Toggle { enabled: false },
@@ -36,6 +37,7 @@ fn numeric(id: &str, es: &str, en: &str, des: &str, den: &str, cat: ModCategory,
         description_en: den.into(),
         category: cat,
         hotkey: hk.into(),
+        default_hotkey: hk.into(),
         pinned: false,
         tier: 'B',
         kind: ModKind::Numeric { value, min, max, step, unit: unit.into() },
@@ -51,6 +53,7 @@ fn action(id: &str, es: &str, en: &str, des: &str, den: &str, cat: ModCategory, 
         description_en: den.into(),
         category: cat,
         hotkey: hk.into(),
+        default_hotkey: hk.into(),
         pinned: false,
         tier,
         kind: ModKind::Action { last_triggered: None, count: 0 },
@@ -118,6 +121,50 @@ fn curated_game(
         notes_en: note_en.into(),
         features: GameFeatures { customize: true, map: true, guide: true, clips: true, teleport: false },
         mods: starter_mods_for(&id),
+        launch_args: String::new(),
+        expected_build_id: None,
+        compat_status: if app_id == 287290 { CompatStatus::Verified } else { CompatStatus::CatalogOnly },
+        compat_note_es: if app_id == 287290 {
+            "RE2 v5.00 x86 (TimeDateStamp 0x5C9057AC): 7/8 controles activos (4 escritura + 3 hooks). Mega XP bloqueado.".into()
+        } else {
+            "Catálogo local sin perfil de memoria verificado todavía. Juegos x64 pendientes.".into()
+        },
+        compat_note_en: if app_id == 287290 {
+            "RE2 v5.00 x86 (TimeDateStamp 0x5C9057AC): 7/8 active controls (4 memory + 3 hooks). Mega XP blocked.".into()
+        } else {
+            "Local catalog entry without a verified memory profile yet. x64 titles pending.".into()
+        },
+        changelog: default_changelog_for(app_id),
+        presets: Vec::new(),
+        hide_in_sidebar: false,
+        game_hotkeys_disabled: false,
+    }
+}
+
+pub fn default_changelog_for(app_id: u32) -> Vec<ChangelogEntry> {
+    if app_id == 287290 {
+        vec![
+            ChangelogEntry {
+                version: "1.17.0".into(),
+                date: "2027-01-01".into(),
+                summary_es: "Añadidos presets por juego, opciones de lanzamiento, reset/limpieza de atajos y semáforo de compatibilidad.".into(),
+                summary_en: "Added per-game presets, launch options, hotkey reset/clear, and compatibility badge.".into(),
+            },
+            ChangelogEntry {
+                version: "1.11.1".into(),
+                date: "2026-12-31".into(),
+                summary_es: "Corregido rollback de parches E9 huérfanos en hooks x86 (Matar Rápido / Sin Recargar / Objetos).".into(),
+                summary_en: "Fixed rollback of stale E9 patches on x86 hooks (Fast Kill / No Reload / Items).".into(),
+            },
+            ChangelogEntry {
+                version: "1.10.1".into(),
+                date: "2026-12-31".into(),
+                summary_es: "No Reload restaurado a RVA 0x313585 (ruta real de disparo); SP como escritura directa.".into(),
+                summary_en: "No Reload restored to RVA 0x313585 (actual fire path); SP as direct write.".into(),
+            },
+        ]
+    } else {
+        Vec::new()
     }
 }
 
@@ -243,6 +290,72 @@ pub fn epic_game_from_scan(
     )
 }
 
+/// Builds a live library entry from an installed GOG Galaxy registry entry.
+#[allow(clippy::too_many_arguments)]
+pub fn gog_game_from_scan(
+    game_id: &str,
+    display_name: &str,
+    install_dir: &str,
+    exe_name: &str,
+    exe_path: Option<&str>,
+    size_bytes: u64,
+    version: &str,
+    accent: [u8; 3],
+) -> Game {
+    let slug: String = game_id
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '-' })
+        .collect();
+    generic_game(
+        format!("gog-{slug}"),
+        display_name,
+        "GOG Galaxy",
+        "GOG instalado",
+        exe_name,
+        exe_path,
+        Some(install_dir),
+        size_bytes,
+        version.to_string(),
+        accent,
+        format!("GOG · {game_id}"),
+        None,
+        Some(format!("gog:{game_id}")),
+    )
+}
+
+/// Builds a live library entry from an installed Xbox / PC Game Pass title.
+#[allow(clippy::too_many_arguments)]
+pub fn xbox_game_from_scan(
+    package_id: &str,
+    display_name: &str,
+    install_dir: &str,
+    exe_name: &str,
+    exe_path: Option<&str>,
+    size_bytes: u64,
+    version: &str,
+    accent: [u8; 3],
+) -> Game {
+    let slug: String = package_id
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '-' })
+        .collect();
+    generic_game(
+        format!("xbox-{slug}"),
+        display_name,
+        "Xbox / Game Pass",
+        "PC Game Pass instalado",
+        exe_name,
+        exe_path,
+        Some(install_dir),
+        size_bytes,
+        version.to_string(),
+        accent,
+        format!("Xbox · {package_id}"),
+        None,
+        Some(format!("xbox:{package_id}")),
+    )
+}
+
 #[allow(clippy::too_many_arguments)]
 fn generic_game(
     id: String,
@@ -287,6 +400,29 @@ fn generic_game(
         notes_en: format!("Installed game auto-detected in {platform}."),
         features: GameFeatures { customize: true, map: true, guide: true, clips: true, teleport: false },
         mods: starter_mods_for(&id),
+        launch_args: String::new(),
+        expected_build_id: None,
+        compat_status: if matches!(steam_app_id, Some(570) | Some(4126040)) {
+            CompatStatus::AntiCheatBlocked
+        } else if steam_app_id == Some(287290) {
+            CompatStatus::Verified
+        } else {
+            CompatStatus::CatalogOnly
+        },
+        compat_note_es: if matches!(steam_app_id, Some(570) | Some(4126040)) {
+            "Título multijugador/protegido: Crox solo permite lanzarlo sin mods.".into()
+        } else {
+            String::new()
+        },
+        compat_note_en: if matches!(steam_app_id, Some(570) | Some(4126040)) {
+            "Multiplayer/protected title: Crox only allows launching it without mods.".into()
+        } else {
+            String::new()
+        },
+        changelog: steam_app_id.map(default_changelog_for).unwrap_or_default(),
+        presets: Vec::new(),
+        hide_in_sidebar: false,
+        game_hotkeys_disabled: false,
     }
 }
 

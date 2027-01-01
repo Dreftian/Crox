@@ -47,7 +47,8 @@ pub fn render(app: &mut CroxApp, ctx: &egui::Context) {
     let in_game = context_game.is_some();
     // Wand solo muestra la pestaña contextual "Mapa" en sus ocho juegos con mapas.
     const MAP_GAME_IDS: &[u32] = &[3764200, 2050650, 2909400, 2651280, 1196590, 2515020, 1817190, 1030840];
-    let has_map = context_game.as_ref().and_then(|g| g.steam_app_id).map(|id| MAP_GAME_IDS.contains(&id)).unwrap_or(false);
+    let has_map = app.state.settings.maps_enabled
+        && context_game.as_ref().and_then(|g| g.steam_app_id).map(|id| MAP_GAME_IDS.contains(&id)).unwrap_or(false);
     let mut actions: Vec<SidebarAction> = Vec::new();
     let lang = app.lang();
     let mut sort_anchor: Option<Pos2> = None;
@@ -56,6 +57,7 @@ pub fn render(app: &mut CroxApp, ctx: &egui::Context) {
     // Sidebar game list: filtered and ordered from the existing library state.
     let sidebar_games: Vec<crox_core::model::Game> = {
         let mut games: Vec<_> = app.state.games.iter()
+            .filter(|g| !g.hide_in_sidebar)
             .filter(|g| !app.sidebar_hide_incompatible || !g.mods.is_empty())
             .filter(|g| !app.sidebar_favorites_only || g.favorite)
             .cloned()
@@ -143,8 +145,13 @@ pub fn render(app: &mut CroxApp, ctx: &egui::Context) {
                 (NavIcon::Grid, "Biblioteca", NavTarget::Route(Route::Library)),
                 (NavIcon::Flame, "Pulse", NavTarget::Route(Route::Queue)),
             ];
+            let mut nav_row_idx = 0usize;
             for (i, (icon, label, target)) in nav.iter().enumerate() {
-                let top = nav_top + i as f32 * nav_pitch;
+                if *icon == NavIcon::Map && !app.state.settings.maps_enabled {
+                    continue;
+                }
+                let top = nav_top + nav_row_idx as f32 * nav_pitch;
+                nav_row_idx += 1;
                 let row = Rect::from_min_size(egui::pos2(origin.x, top), egui::vec2(w, nav_row_h));
                 let resp = ui.interact(row, ui.id().with(("sidebar_nav", i)), Sense::click());
                 // Explicit exact-route match so Route::Architecture and non-nav routes

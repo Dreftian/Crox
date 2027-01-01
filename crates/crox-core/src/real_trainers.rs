@@ -220,6 +220,7 @@ fn cheat_to_mod(c: &RealCheat) -> ModEntry {
         }
         _ => ModKind::Action { last_triggered: None, count: 0 },
     };
+    let hk = format_hotkey(&c.hotkeys);
     ModEntry {
         id: c.id.clone(),
         name_es: if c.es.trim().is_empty() { c.en.clone() } else { c.es.clone() },
@@ -227,11 +228,63 @@ fn cheat_to_mod(c: &RealCheat) -> ModEntry {
         description_es: desc_es,
         description_en: desc_en,
         category: map_category(&c.cat),
-        hotkey: format_hotkey(&c.hotkeys),
+        hotkey: hk.clone(),
+        default_hotkey: hk,
         pinned: false,
         tier: if c.flags & 1 != 0 { 'A' } else { 'B' },
         kind,
     }
+}
+
+/// Backfills compatibility metadata, RE2 changelog, and missing default_hotkey fields
+/// for profiles loaded from older `state.json` files.
+pub fn apply_compat_metadata(game: &mut crate::model::Game) -> bool {
+    use crate::model::CompatStatus;
+    let mut changed = false;
+    if game.steam_app_id == Some(287290) {
+        if game.compat_status != CompatStatus::Verified {
+            game.compat_status = CompatStatus::Verified;
+            changed = true;
+        }
+        if game.compat_note_es.is_empty() {
+            game.compat_note_es = "RE2 v5.00 x86 (TimeDateStamp 0x5C9057AC): 7/8 controles activos (4 escritura + 3 hooks). Mega XP bloqueado.".into();
+            changed = true;
+        }
+        if game.compat_note_en.is_empty() {
+            game.compat_note_en = "RE2 v5.00 x86 (TimeDateStamp 0x5C9057AC): 7/8 active controls (4 memory + 3 hooks). Mega XP blocked.".into();
+            changed = true;
+        }
+        if game.changelog.is_empty() {
+            game.changelog = crate::catalog::default_changelog_for(287290);
+            changed = true;
+        }
+    } else if matches!(game.steam_app_id, Some(570) | Some(4126040)) && game.compat_status != CompatStatus::AntiCheatBlocked {
+        game.compat_status = CompatStatus::AntiCheatBlocked;
+        if game.compat_note_es.is_empty() {
+            game.compat_note_es = "Título multijugador/protegido: Crox solo permite lanzarlo sin mods.".into();
+        }
+        if game.compat_note_en.is_empty() {
+            game.compat_note_en = "Multiplayer/protected title: Crox only allows launching it without mods.".into();
+        }
+        changed = true;
+    }
+    // Fill default_hotkey on legacy mods using real trainer metadata when available.
+    let real_map: Option<std::collections::HashMap<String, String>> = game
+        .steam_app_id
+        .and_then(real_mods_for_steam_app)
+        .map(|list| list.into_iter().map(|m| (m.id, m.default_hotkey)).collect());
+    for m in &mut game.mods {
+        if m.default_hotkey.is_empty() {
+            let fallback = real_map
+                .as_ref()
+                .and_then(|map| map.get(&m.id))
+                .cloned()
+                .unwrap_or_else(|| m.hotkey.clone());
+            m.default_hotkey = fallback;
+            changed = true;
+        }
+    }
+    changed
 }
 
 /// Upgrades a stored game profile to the real trainer mods without dropping user-made mods.
@@ -322,13 +375,16 @@ mod tests {
     #[test]
     fn merge_preserves_user_toggle_and_custom_mods() {
         use crate::catalog::starter_mods_for;
-        use crate::model::{GameFeatures, Game};
+        use crate::model::{CompatStatus, GameFeatures, Game};
         let mut g = Game {
             id: "steam-3764200".into(), title: "Resident Evil Requiem".into(), platform: "Steam".into(), genre: String::new(), exe_name: String::new(),
             custom_exe_path: None, steam_app_id: Some(3764200), external_id: None, install_dir: None, size_bytes: 0, last_played: None,
             verified: true, version: String::new(), creator: String::new(), updated_at: String::new(), players_label: String::new(),
             accent_rgb: [0, 255, 255], favorite: false, followed: false, supported: true, autoclip_score: 0, autoclip_rank: None,
             total_play_minutes: 0, notes_es: String::new(), notes_en: String::new(), features: GameFeatures::default(), mods: vec![],
+            launch_args: String::new(), expected_build_id: None, compat_status: CompatStatus::CatalogOnly,
+            compat_note_es: String::new(), compat_note_en: String::new(), changelog: vec![], presets: vec![],
+            hide_in_sidebar: false, game_hotkeys_disabled: false,
         };
         let mut old_hp = starter_mods_for("steam-3764200")[0].clone();
         old_hp.name_en = "Unlimited Health".into();

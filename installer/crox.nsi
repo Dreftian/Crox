@@ -2,7 +2,7 @@
 !include "LogicLib.nsh"
 
 !define APP_NAME "Crox"
-!define APP_VERSION "1.16.1"
+!define APP_VERSION "1.17.0"
 !define APP_PUBLISHER "Dreitz"
 !define APP_EXE "Crox.exe"
 !define APP_UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_NAME}"
@@ -103,6 +103,7 @@ File "..\docs\WAND_ARCHITECTURE.md"
   File "..\docs\VISUAL_FIDELITY.md"
   File "..\docs\ARCHITECTURE.md"
   File "..\docs\DATA_PROVENANCE.md"
+  File "..\docs\WEMOD_COMMUNITY_ROADMAP.md"
 
   SetOutPath "$INSTDIR\docs\capturas"
   File "..\docs\capturas\crox-v1.6-splash.png"

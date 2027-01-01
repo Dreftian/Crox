@@ -22,19 +22,34 @@ fn initial_window_size() -> [f32; 2] {
     .unwrap_or([1440.0, 825.0])
 }
 
+fn sanitize_saved_window_pos(pos: Option<[f32; 2]>) -> (Option<[f32; 2]>, bool) {
+    let Some([x, y]) = pos else { return (None, false); };
+    // Guard against minimized (-32000) or disconnected secondary monitor coordinates.
+    if !x.is_finite() || !y.is_finite() || x < -40.0 || y < -40.0 || x > 3600.0 || y > 2000.0 {
+        return (None, true);
+    }
+    (Some([x, y]), false)
+}
+
 fn main() -> eframe::Result<()> {
     // Default to Wand 12.82.0's 1440x825 window, but allow the shell to reflow down to compact widths.
     // CROX_WINDOW_SIZE=1024x700 (or --size=1024x700) is useful for QA captures at other sizes.
     let initial = initial_window_size();
-    let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_title("Crox")
-            .with_inner_size(initial)
-            .with_min_inner_size([440.0, 560.0])
-            .with_decorations(false)
-            .with_icon(build_icon()),
-        ..Default::default()
-    };
+    let saved = crox_core::storage::load_state();
+    let (valid_pos, recovered) = sanitize_saved_window_pos(saved.settings.window_pos);
+    if recovered {
+        std::env::set_var("CROX_WINDOW_RECOVERED", "1");
+    }
+    let mut viewport = egui::ViewportBuilder::default()
+        .with_title("Crox")
+        .with_inner_size(initial)
+        .with_min_inner_size([440.0, 560.0])
+        .with_decorations(false)
+        .with_icon(build_icon());
+    if let Some([x, y]) = valid_pos {
+        viewport = viewport.with_position([x, y]);
+    }
+    let options = eframe::NativeOptions { viewport, ..Default::default() };
 
     eframe::run_native(
         "Crox",

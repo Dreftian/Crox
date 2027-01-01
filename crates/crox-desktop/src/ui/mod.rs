@@ -1,6 +1,8 @@
 pub mod architecture;
 pub mod clips;
+pub mod diagnostics;
 pub mod game_detail;
+pub mod game_tools;
 pub mod home;
 pub mod library;
 pub mod lua_console;

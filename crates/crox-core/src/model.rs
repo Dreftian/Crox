@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 use crate::theme::WandTheme;
 
@@ -147,6 +148,8 @@ pub struct ModEntry {
     pub category: ModCategory,
     pub hotkey: String,
     #[serde(default)]
+    pub default_hotkey: String,
+    #[serde(default)]
     pub pinned: bool,
     #[serde(default = "default_tier")]
     pub tier: char,
@@ -162,6 +165,54 @@ pub struct GameFeatures {
     pub guide: bool,
     pub clips: bool,
     pub teleport: bool,
+}
+
+/// Compatibility state computed per game against the real engine and installed build.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum CompatStatus {
+    Verified,
+    #[default]
+    CatalogOnly,
+    RequiresUpdate,
+    Retired,
+    AntiCheatBlocked,
+}
+
+impl CompatStatus {
+    pub fn label(self, lang: Language) -> &'static str {
+        match (self, lang) {
+            (CompatStatus::Verified, Language::Es) => "Verificado",
+            (CompatStatus::Verified, Language::En) => "Verified",
+            (CompatStatus::CatalogOnly, Language::Es) => "Solo catálogo",
+            (CompatStatus::CatalogOnly, Language::En) => "Catalog only",
+            (CompatStatus::RequiresUpdate, Language::Es) => "Requiere actualización",
+            (CompatStatus::RequiresUpdate, Language::En) => "Requires update",
+            (CompatStatus::Retired, Language::Es) => "Retirado",
+            (CompatStatus::Retired, Language::En) => "Retired",
+            (CompatStatus::AntiCheatBlocked, Language::Es) => "Anti-cheat / sin mods",
+            (CompatStatus::AntiCheatBlocked, Language::En) => "Anti-cheat / no mods",
+        }
+    }
+}
+
+/// Named preset saving enabled toggles and numeric values for a single game.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ModPreset {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub enabled_mod_ids: Vec<String>,
+    #[serde(default)]
+    pub numeric_values: BTreeMap<String, f32>,
+}
+
+/// One changelog entry displayed inside the game detail sheet.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ChangelogEntry {
+    pub version: String,
+    pub date: String,
+    pub summary_es: String,
+    pub summary_en: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -201,6 +252,26 @@ pub struct Game {
     pub notes_en: String,
     pub features: GameFeatures,
     pub mods: Vec<ModEntry>,
+    /// Custom CLI launch options passed when starting this game (e.g. `-dx12 -skipintro`).
+    #[serde(default)]
+    pub launch_args: String,
+    /// Expected Steam buildid for the verified memory profile (when known).
+    #[serde(default)]
+    pub expected_build_id: Option<String>,
+    #[serde(default)]
+    pub compat_status: CompatStatus,
+    #[serde(default)]
+    pub compat_note_es: String,
+    #[serde(default)]
+    pub compat_note_en: String,
+    #[serde(default)]
+    pub changelog: Vec<ChangelogEntry>,
+    #[serde(default)]
+    pub presets: Vec<ModPreset>,
+    #[serde(default)]
+    pub hide_in_sidebar: bool,
+    #[serde(default)]
+    pub game_hotkeys_disabled: bool,
 }
 
 impl Game {
@@ -209,6 +280,35 @@ impl Game {
             .iter()
             .filter(|m| matches!(m.kind, ModKind::Toggle { enabled: true }))
             .count()
+    }
+
+    /// Extracts the numeric Steam buildid if `version` has the form `build <digits>`.
+    pub fn installed_build_id(&self) -> Option<&str> {
+        self.version.strip_prefix("build ").map(str::trim).filter(|s| !s.is_empty())
+    }
+
+    /// Returns the live compatibility status, flagging `RequiresUpdate` when the
+    /// installed Steam build no longer matches `expected_build_id`.
+    pub fn effective_compat_status(&self) -> CompatStatus {
+        if let (Some(expected), Some(actual)) = (self.expected_build_id.as_deref(), self.installed_build_id()) {
+            if !expected.is_empty() && expected != actual {
+                return CompatStatus::RequiresUpdate;
+            }
+        }
+        self.compat_status
+    }
+
+    pub fn store_badge(&self) -> &'static str {
+        if self.steam_app_id.is_some() {
+            "STEAM"
+        } else if let Some(ext) = self.external_id.as_deref() {
+            if ext.starts_with("epic:") { "EPIC" }
+            else if ext.starts_with("gog:") { "GOG" }
+            else if ext.starts_with("xbox:") { "XBOX" }
+            else { "LOCAL" }
+        } else {
+            "LOCAL"
+        }
     }
 
     pub fn is_installed(&self) -> bool {
@@ -411,6 +511,16 @@ pub struct AppSettings {
     pub notify_game_launch: bool,
     #[serde(default = "d_true")]
     pub notify_new_games: bool,
+    // --- Crox 1.17: WeMod community QoL settings (backward compatible) ---
+    /// Allows users who only want mods to hide interactive map UI completely.
+    #[serde(default = "d_true")]
+    pub maps_enabled: bool,
+    /// Optional post-session summary (disabled by default to avoid intrusive pop-ups).
+    #[serde(default)]
+    pub after_session_report: bool,
+    /// Last saved main window position, validated against monitors at startup.
+    #[serde(default)]
+    pub window_pos: Option<[f32; 2]>,
 }
 
 impl Default for AppSettings {
@@ -478,6 +588,9 @@ impl Default for AppSettings {
             keep_local_after_upload: true,
             notify_game_launch: true,
             notify_new_games: true,
+            maps_enabled: true,
+            after_session_report: false,
+            window_pos: None,
         }
     }
 }
@@ -539,11 +652,35 @@ mod clip_duration_tests {
         let defaults: AppSettings = serde_json::from_str("{}").expect("defaults");
         assert_eq!(defaults.clip_highlight_secs, 30);
         assert_eq!(defaults.clip_buffer_secs, 30);
+        assert!(defaults.maps_enabled);
+        assert!(!defaults.after_session_report);
+        assert_eq!(defaults.window_pos, None);
         let edited: AppSettings = serde_json::from_str(r#"{"clip_buffer_secs": 90, "clip_highlight_secs": 15}"#).expect("custom");
         assert_eq!(edited.clip_buffer_secs, 90);
         assert_eq!(edited.clip_highlight_secs, 15);
         let legacy: AppSettings = serde_json::from_str(r#"{"clip_buffer_secs": 45}"#).expect("legacy");
         assert_eq!(legacy.clip_buffer_secs, 45);
         assert_eq!(legacy.clip_highlight_secs, 30);
+    }
+
+    #[test]
+    fn compat_status_flags_build_mismatch_automatically() {
+        use super::{CompatStatus, Game, GameFeatures};
+        let mut g = Game {
+            id: "steam-287290".into(), title: "RE2".into(), platform: "Steam".into(), genre: String::new(),
+            exe_name: "rerev2.exe".into(), custom_exe_path: None, steam_app_id: Some(287290),
+            external_id: None, install_dir: None, size_bytes: 0, last_played: None, verified: true,
+            version: "build 12345".into(), creator: String::new(), updated_at: String::new(),
+            players_label: String::new(), accent_rgb: [0, 0, 0], favorite: false, followed: false,
+            supported: true, autoclip_score: 0, autoclip_rank: None, total_play_minutes: 0,
+            notes_es: String::new(), notes_en: String::new(), features: GameFeatures::default(), mods: vec![],
+            launch_args: String::new(), expected_build_id: Some("12345".into()),
+            compat_status: CompatStatus::Verified, compat_note_es: String::new(), compat_note_en: String::new(),
+            changelog: vec![], presets: vec![], hide_in_sidebar: false, game_hotkeys_disabled: false,
+        };
+        assert_eq!(g.effective_compat_status(), CompatStatus::Verified);
+        assert_eq!(g.store_badge(), "STEAM");
+        g.version = "build 99999".into();
+        assert_eq!(g.effective_compat_status(), CompatStatus::RequiresUpdate);
     }
 }

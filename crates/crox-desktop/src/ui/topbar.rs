@@ -523,6 +523,7 @@ fn render_help_menu(app: &mut CroxApp, ctx: &egui::Context) {
                     ui.painter().text(egui::pos2(r.left() + 18.0, r.center().y), Align2::LEFT_CENTER, tr(lang, "GENERAL", "GENERAL"), fid(11.0, FONT_BOLD), Color32::from_rgb(232, 234, 238));
                     if popover_row(ui, "feedback", tr(lang, "Enviar comentarios", "Send feedback"), "chat", false, false) { action = Some("feedback"); }
                     if popover_row(ui, "feature", tr(lang, "Solicitud de función", "Feature request"), "bulb", false, false) { action = Some("feature"); }
+                    if popover_row(ui, "diagnostics", tr(lang, "Diagnóstico de entorno", "Environment diagnostics"), "bug", false, false) { action = Some("diagnostics"); }
                 });
         });
 
@@ -532,6 +533,7 @@ fn render_help_menu(app: &mut CroxApp, ctx: &egui::Context) {
             "problem" => copy_feedback_template(app, ctx, "Informe de problema", "Plantilla de informe copiada al portapapeles.", "Report template copied to the clipboard."),
             "suggest" => copy_feedback_template(app, ctx, "Sugerencia de mod", "Plantilla de sugerencia copiada al portapapeles.", "Mod suggestion template copied to the clipboard."),
             "feedback" => copy_feedback_template(app, ctx, "Comentarios", "Plantilla de comentarios copiada al portapapeles.", "Feedback template copied to the clipboard."),
+            "diagnostics" => { app.show_diagnostics_modal = true; }
             _ => copy_feedback_template(app, ctx, "Solicitud de función", "Plantilla de solicitud copiada al portapapeles.", "Feature request template copied to the clipboard."),
         }
     }
@@ -1140,6 +1142,8 @@ pub fn render_modals(app: &mut CroxApp, ctx: &egui::Context) {
     render_notifications_popover(app, ctx);
     render_profile_menu(app, ctx);
     crate::ui::lua_console::render(app, ctx);
+    crate::ui::diagnostics::render(app, ctx);
+    crate::ui::game_tools::render(app, ctx);
     crate::ui::settings::render_overlay(app, ctx);
 }
 

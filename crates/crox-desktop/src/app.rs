@@ -2,18 +2,23 @@ use std::collections::HashSet;
 use std::time::{Duration, Instant};
 
 use chrono::Local;
-use crox_core::catalog::{curated_catalog, epic_game_from_scan, starter_mods_for, steam_game_from_scan};
+use crox_core::catalog::{
+    curated_catalog, epic_game_from_scan, gog_game_from_scan, starter_mods_for,
+    steam_game_from_scan, xbox_game_from_scan,
+};
 use crox_core::model::{
-    AppState, ClipEntry, Game, GameFeatures, Language, ModCategory, ModEntry, ModKind,
-    SessionRecord,
+    AppState, ClipEntry, CompatStatus, Game, GameFeatures, Language, ModCategory, ModEntry,
+    ModKind, ModPreset, SessionRecord,
 };
 use crox_core::storage::{load_state, save_state, state_path};
 use crox_core::theme::ThemePalette;
 use crox_core::{SafeLocalBackend, TrainerBackend, WandTheme};
 use crox_process::{
-    detect_installed_av_products, discover_epic_games, discover_steam_games, discover_steam_manifests, find_running_by_name,
-    launch_executable, launch_steam_game, play_cue, read_system_telemetry, scan_capture_files,
-    probe_hardware, scan_processes, AudioCue, CaptureFile, EpicGame, HardwareProbe, NativeRuntime, ProcessInfo, SteamGame, SystemTelemetry,
+    detect_installed_av_products, discover_epic_games, discover_gog_games, discover_steam_games,
+    discover_steam_manifests, discover_xbox_games, find_running_by_name, launch_executable_with_args,
+    launch_steam_game_with_args, play_cue, probe_hardware, read_system_telemetry, scan_capture_files,
+    scan_processes, AudioCue, CaptureFile, EpicGame, GogGame, HardwareProbe, NativeRuntime,
+    ProcessInfo, SteamGame, SystemTelemetry, XboxGame,
 };
 use egui::{Color32, CornerRadius, Stroke};
 
@@ -115,6 +120,8 @@ pub struct Toast {
 pub struct LibrarySync {
     pub steam: usize,
     pub epic: usize,
+    pub gog: usize,
+    pub xbox: usize,
     pub total: usize,
     pub added: usize,
     pub removed: usize,
@@ -139,10 +146,18 @@ pub fn wand_display_rank(app_id: Option<u32>) -> usize {
         Some(1817190) => 12, Some(570) => 20, Some(4126040) => 21, _ => 100,
     }
 }
-pub fn reconcile_library_state(state: &mut AppState, steam: &[SteamGame], epic: &[EpicGame]) -> LibrarySync {
+pub fn reconcile_library_state(
+    state: &mut AppState,
+    steam: &[SteamGame],
+    epic: &[EpicGame],
+    gog: &[GogGame],
+    xbox: &[XboxGame],
+) -> LibrarySync {
     let curated = curated_catalog();
     let installed_steam: HashSet<u32> = steam.iter().map(|s| s.app_id).collect();
     let installed_epic: HashSet<String> = epic.iter().map(|e| format!("epic:{}", e.app_name)).collect();
+    let installed_gog: HashSet<String> = gog.iter().map(|e| format!("gog:{}", e.game_id)).collect();
+    let installed_xbox: HashSet<String> = xbox.iter().map(|e| format!("xbox:{}", e.package_id)).collect();
     let before = state.games.len();
     state.games.retain(|g| {
         if g.id.starts_with("custom-") {
@@ -150,7 +165,9 @@ pub fn reconcile_library_state(state: &mut AppState, steam: &[SteamGame], epic: 
         }
         match (g.steam_app_id, g.external_id.as_deref()) {
             (Some(id), _) => installed_steam.contains(&id),
-            (None, Some(ext)) => installed_epic.contains(ext),
+            (None, Some(ext)) => {
+                installed_epic.contains(ext) || installed_gog.contains(ext) || installed_xbox.contains(ext)
+            }
             _ => false,
         }
     });
@@ -246,6 +263,56 @@ pub fn reconcile_library_state(state: &mut AppState, steam: &[SteamGame], epic: 
         }
     }
 
+    for (i, gg) in gog.iter().enumerate() {
+        let ext_id = format!("gog:{}", gg.game_id);
+        if let Some(g) = state.games.iter_mut().find(|g| g.external_id.as_deref() == Some(ext_id.as_str())) {
+            g.platform = "GOG Galaxy".into();
+            g.title = gg.display_name.clone();
+            g.install_dir = Some(gg.install_dir.to_string_lossy().to_string());
+            if !gg.exe_name.is_empty() { g.exe_name = gg.exe_name.clone(); }
+            if let Some(ep) = &gg.exe_path {
+                g.custom_exe_path = Some(ep.to_string_lossy().to_string());
+                g.verified = ep.is_file();
+            }
+            if !gg.version.is_empty() { g.version = gg.version.clone(); }
+        } else {
+            let accent = LIBRARY_ACCENTS[(i + state.games.len() + 5) % LIBRARY_ACCENTS.len()];
+            state.games.push(gog_game_from_scan(
+                &gg.game_id, &gg.display_name, &gg.install_dir.to_string_lossy(),
+                &gg.exe_name, gg.exe_path.as_ref().map(|p| p.to_string_lossy()).as_deref(),
+                gg.size_bytes, &gg.version, accent,
+            ));
+            added += 1;
+        }
+    }
+
+    for (i, xg) in xbox.iter().enumerate() {
+        let ext_id = format!("xbox:{}", xg.package_id);
+        if let Some(g) = state.games.iter_mut().find(|g| g.external_id.as_deref() == Some(ext_id.as_str())) {
+            g.platform = "Xbox / Game Pass".into();
+            g.title = xg.display_name.clone();
+            g.install_dir = Some(xg.install_dir.to_string_lossy().to_string());
+            if !xg.exe_name.is_empty() { g.exe_name = xg.exe_name.clone(); }
+            if let Some(ep) = &xg.exe_path {
+                g.custom_exe_path = Some(ep.to_string_lossy().to_string());
+                g.verified = ep.is_file();
+            }
+            if !xg.version.is_empty() { g.version = xg.version.clone(); }
+        } else {
+            let accent = LIBRARY_ACCENTS[(i + state.games.len() + 2) % LIBRARY_ACCENTS.len()];
+            state.games.push(xbox_game_from_scan(
+                &xg.package_id, &xg.display_name, &xg.install_dir.to_string_lossy(),
+                &xg.exe_name, xg.exe_path.as_ref().map(|p| p.to_string_lossy()).as_deref(),
+                xg.size_bytes, &xg.version, accent,
+            ));
+            added += 1;
+        }
+    }
+
+    for g in &mut state.games {
+        crox_core::real_trainers::apply_compat_metadata(g);
+    }
+
     // Pins are pruned only after the current library is known, so pins belonging to
     // games that are present on disk survive the very first scan.
     let live_ids: HashSet<String> = state.games.iter().map(|g| g.id.clone()).collect();
@@ -254,7 +321,9 @@ pub fn reconcile_library_state(state: &mut AppState, steam: &[SteamGame], epic: 
     LibrarySync {
         steam: steam.len(),
         epic: epic.len(),
-        total: steam.len() + epic.len(),
+        gog: gog.len(),
+        xbox: xbox.len(),
+        total: steam.len() + epic.len() + gog.len() + xbox.len(),
         added,
         removed,
     }
@@ -347,6 +416,15 @@ pub struct CroxApp {
     pub show_profile_menu: bool,
     pub show_settings_overlay: bool,
     pub show_lua_console: bool,
+    pub show_diagnostics_modal: bool,
+    pub show_presets_modal: bool,
+    pub show_launch_options_modal: bool,
+    pub show_changelog_modal: bool,
+    pub preset_name_draft: String,
+    pub launch_args_draft: String,
+    pub gog_count: usize,
+    pub xbox_count: usize,
+    pub window_offscreen_recovered: bool,
     pub lua: crox_process::LuaEngine,
     pub lua_source: String,
     pub lua_output: String,
@@ -406,7 +484,13 @@ impl CroxApp {
                 }
             }
         }
-        let initial_sync = reconcile_library_state(&mut state, &discover_steam_games(), &discover_epic_games());
+        let initial_sync = reconcile_library_state(
+            &mut state,
+            &discover_steam_games(),
+            &discover_epic_games(),
+            &discover_gog_games(),
+            &discover_xbox_games(),
+        );
         let steam_count = initial_sync.total;
         let capture_files = scan_capture_files(&state.settings.capture_folder);
         let selected_map_game = state
@@ -503,6 +587,15 @@ impl CroxApp {
             show_profile_menu: false,
             show_settings_overlay: false,
             show_lua_console: false,
+            show_diagnostics_modal: false,
+            show_presets_modal: false,
+            show_launch_options_modal: false,
+            show_changelog_modal: false,
+            preset_name_draft: String::new(),
+            launch_args_draft: String::new(),
+            gog_count: initial_sync.gog,
+            xbox_count: initial_sync.xbox,
+            window_offscreen_recovered: std::env::var("CROX_WINDOW_RECOVERED").is_ok(),
             lua: crox_process::LuaEngine::new().expect("inicializar Lua 5.4 embebido"),
             lua_source: "-- Sandbox Lua 5.4 de Crox. Prueba: return 21 * 2\nreturn 21 * 2".to_string(),
             lua_output: String::new(),
@@ -644,14 +737,18 @@ impl CroxApp {
     pub fn rescan_steam(&mut self) {
         let steam = discover_steam_games();
         let epic = discover_epic_games();
-        let sync = reconcile_library_state(&mut self.state, &steam, &epic);
+        let gog = discover_gog_games();
+        let xbox = discover_xbox_games();
+        let sync = reconcile_library_state(&mut self.state, &steam, &epic, &gog, &xbox);
         self.steam_count = sync.total;
+        self.gog_count = sync.gog;
+        self.xbox_count = sync.xbox;
         self.fix_selection_after_library_change();
         self.last_library_check = Instant::now();
         self.mark_dirty();
         self.cue(AudioCue::Execute);
         self.notify(
-            format!("Biblioteca escaneada: {} juegos instalados ({} Steam · {} Epic).", sync.total, sync.steam, sync.epic),
+            format!("Biblioteca escaneada: {} juegos (Steam {} · Epic {} · GOG {} · Xbox {}).", sync.total, sync.steam, sync.epic, sync.gog, sync.xbox),
             false,
         );
     }
@@ -680,14 +777,20 @@ impl CroxApp {
     fn refresh_library_if_changed(&mut self) {
         let manifests = discover_steam_manifests();
         let epic = discover_epic_games();
+        let gog = discover_gog_games();
+        let xbox = discover_xbox_games();
         let installed_steam: HashSet<u32> = manifests.iter().map(|s| s.app_id).collect();
         let current_steam: HashSet<u32> = self.state.games.iter().filter_map(|g| g.steam_app_id).collect();
-        let installed_epic: HashSet<String> = epic.iter().map(|e| format!("epic:{}", e.app_name)).collect();
-        let current_epic: HashSet<String> = self.state.games.iter().filter_map(|g| g.external_id.clone()).collect();
-        if installed_steam != current_steam || installed_epic != current_epic {
+        let mut installed_ext: HashSet<String> = epic.iter().map(|e| format!("epic:{}", e.app_name)).collect();
+        installed_ext.extend(gog.iter().map(|e| format!("gog:{}", e.game_id)));
+        installed_ext.extend(xbox.iter().map(|e| format!("xbox:{}", e.package_id)));
+        let current_ext: HashSet<String> = self.state.games.iter().filter_map(|g| g.external_id.clone()).collect();
+        if installed_steam != current_steam || installed_ext != current_ext {
             let steam = discover_steam_games();
-            let sync = reconcile_library_state(&mut self.state, &steam, &epic);
+            let sync = reconcile_library_state(&mut self.state, &steam, &epic, &gog, &xbox);
             self.steam_count = sync.total;
+            self.gog_count = sync.gog;
+            self.xbox_count = sync.xbox;
             self.fix_selection_after_library_change();
             self.mark_dirty();
             if sync.added > 0 || sync.removed > 0 {
@@ -929,14 +1032,14 @@ impl CroxApp {
         }
         let mut ok = false;
         if let Some(app_id) = game.steam_app_id {
-            if launch_steam_game(app_id).is_ok() {
+            if launch_steam_game_with_args(app_id, &game.launch_args).is_ok() {
                 ok = true;
                 self.notify(format!("Iniciando {} sin mods (Steam AppID {}). Este juego no admite inyección.", game.title, app_id), false);
             }
         }
         if !ok {
             if let Some(path) = game.custom_exe_path.as_deref().filter(|p| !p.trim().is_empty()) {
-                match launch_executable(path) {
+                match launch_executable_with_args(path, &game.launch_args) {
                     Ok(_) => { ok = true; self.notify(format!("Iniciando {} sin mods.", game.title), false); }
                     Err(e) => { self.notify(e, true); return; }
                 }
@@ -959,12 +1062,12 @@ impl CroxApp {
         let mut launched_via = String::new();
         if pid.is_none() {
             if let Some(app_id) = game.steam_app_id {
-                if launch_steam_game(app_id).is_ok() {
+                if launch_steam_game_with_args(app_id, &game.launch_args).is_ok() {
                     launched_via = format!("Steam (AppID {app_id})");
                 }
             } else if let Some(path) = game.custom_exe_path.as_deref() {
                 if !path.trim().is_empty() {
-                    match launch_executable(path) {
+                    match launch_executable_with_args(path, &game.launch_args) {
                         Ok(spawned_pid) => {
                             pid = Some(spawned_pid);
                             launched_via = format!(".exe (PID {spawned_pid})");
@@ -1196,6 +1299,15 @@ impl CroxApp {
             notes_en: "Locally added custom game.".into(),
             features: GameFeatures { customize: true, map: true, guide: false, clips: true, teleport: false },
             mods: starter_mods_for(&id),
+            launch_args: String::new(),
+            expected_build_id: None,
+            compat_status: CompatStatus::CatalogOnly,
+            compat_note_es: "Juego añadido manualmente: sin perfil de memoria verificado todavía.".into(),
+            compat_note_en: "Manually added game: no verified memory profile yet.".into(),
+            changelog: Vec::new(),
+            presets: Vec::new(),
+            hide_in_sidebar: false,
+            game_hotkeys_disabled: false,
         };
         self.state.games.insert(0, g);
         self.new_game_title.clear();
@@ -1228,7 +1340,8 @@ impl CroxApp {
                 description_es: "Control personalizado creado por ti.".into(),
                 description_en: "Custom control created by you.".into(),
                 category: self.new_mod_cat,
-                hotkey: hk,
+                hotkey: hk.clone(),
+                default_hotkey: hk,
                 pinned: true,
                 tier: 'B',
                 kind,
@@ -1239,6 +1352,141 @@ impl CroxApp {
             self.cue(AudioCue::Enable);
             self.notify(format!("Mod añadido: {name}"), false);
         }
+    }
+
+    pub fn reset_game_hotkeys(&mut self, game_id: &str) {
+        let mut count = 0usize;
+        if let Some(g) = self.state.find_game_mut(game_id) {
+            for m in &mut g.mods {
+                let target = if m.default_hotkey.is_empty() { "—".to_string() } else { m.default_hotkey.clone() };
+                if m.hotkey != target {
+                    m.hotkey = target;
+                    count += 1;
+                }
+            }
+        }
+        self.mark_dirty();
+        self.notify(format!("Atajos restablecidos a predeterminados ({count} actualizados)."), false);
+    }
+
+    pub fn clear_game_hotkeys(&mut self, game_id: &str) {
+        let mut count = 0usize;
+        if let Some(g) = self.state.find_game_mut(game_id) {
+            for m in &mut g.mods {
+                if !m.hotkey.is_empty() && m.hotkey != "—" {
+                    m.hotkey = "—".to_string();
+                    count += 1;
+                }
+            }
+        }
+        self.mark_dirty();
+        self.notify(format!("Atajos limpiados ({count} teclas quitadas)."), false);
+    }
+
+    pub fn open_presets(&mut self, game_id: &str) {
+        if self.state.find_game(game_id).is_some() {
+            self.preset_name_draft.clear();
+            self.show_presets_modal = true;
+        }
+    }
+
+    pub fn save_mod_preset(&mut self, game_id: &str, name: &str) {
+        let clean = name.trim();
+        if clean.is_empty() { return; }
+        let Some(g) = self.state.find_game_mut(game_id) else { return; };
+        let mut enabled_mod_ids = Vec::new();
+        let mut numeric_values = std::collections::BTreeMap::new();
+        for m in &g.mods {
+            match &m.kind {
+                ModKind::Toggle { enabled: true } => enabled_mod_ids.push(m.id.clone()),
+                ModKind::Numeric { value, .. } => { numeric_values.insert(m.id.clone(), *value); }
+                _ => {}
+            }
+        }
+        let preset_id = format!("preset-{}", Local::now().timestamp_millis() % 10_000_000);
+        g.presets.push(ModPreset { id: preset_id, name: clean.to_string(), enabled_mod_ids, numeric_values });
+        self.preset_name_draft.clear();
+        self.mark_dirty();
+        self.cue(AudioCue::Enable);
+        self.notify(format!("Preset guardado: {clean}"), false);
+    }
+
+    pub fn apply_mod_preset(&mut self, game_id: &str, preset_id: &str) {
+        let Some(preset) = self.state.find_game(game_id).and_then(|g| g.presets.iter().find(|p| p.id == preset_id)).cloned() else { return; };
+        let toggle_targets: Vec<(String, bool)> = self.state.find_game(game_id)
+            .map(|g| {
+                g.mods.iter().filter_map(|m| {
+                    if matches!(m.kind, ModKind::Toggle { .. }) {
+                        Some((m.id.clone(), preset.enabled_mod_ids.contains(&m.id)))
+                    } else {
+                        None
+                    }
+                }).collect()
+            })
+            .unwrap_or_default();
+        for (mid, want) in toggle_targets {
+            self.set_mod_toggle(game_id, &mid, want);
+        }
+        if let Some(g) = self.state.find_game_mut(game_id) {
+            for m in &mut g.mods {
+                if let ModKind::Numeric { value, min, max, .. } = &mut m.kind {
+                    if let Some(&v) = preset.numeric_values.get(&m.id) {
+                        *value = v.clamp(*min, *max);
+                    }
+                }
+            }
+        }
+        self.mark_dirty();
+        self.notify(format!("Preset aplicado: {}", preset.name), false);
+    }
+
+    pub fn delete_mod_preset(&mut self, game_id: &str, preset_id: &str) {
+        if let Some(g) = self.state.find_game_mut(game_id) {
+            g.presets.retain(|p| p.id != preset_id);
+        }
+        self.mark_dirty();
+        self.notify("Preset eliminado.", false);
+    }
+
+    pub fn open_launch_options(&mut self, game_id: &str) {
+        if let Some(g) = self.state.find_game(game_id) {
+            self.launch_args_draft = g.launch_args.clone();
+            self.custom_exe_draft = g.custom_exe_path.clone().unwrap_or_default();
+            self.show_launch_options_modal = true;
+        }
+    }
+
+    pub fn save_launch_args(&mut self, game_id: &str, args: &str) {
+        if let Some(g) = self.state.find_game_mut(game_id) {
+            g.launch_args = args.trim().to_string();
+        }
+        self.mark_dirty();
+        self.notify("Opciones de lanzamiento guardadas.", false);
+    }
+
+    pub fn set_game_custom_exe(&mut self, game_id: &str, path: &str) {
+        let clean = path.trim();
+        if let Some(g) = self.state.find_game_mut(game_id) {
+            g.custom_exe_path = if clean.is_empty() { None } else { Some(clean.to_string()) };
+        }
+        self.mark_dirty();
+    }
+
+    pub fn copy_issue_report(&mut self, ctx: &egui::Context, game_id: &str) {
+        let Some(g) = self.state.find_game(game_id) else { return; };
+        let status = g.effective_compat_status().label(self.lang());
+        let body = format!(
+            "Crox {} | Juego: {} | Tienda: {} | Versión: {} | Build esperada: {} | Estado: {} | Launch args: {}",
+            env!("CARGO_PKG_VERSION"),
+            g.title,
+            g.store_badge(),
+            g.version,
+            g.expected_build_id.as_deref().unwrap_or("-"),
+            status,
+            if g.launch_args.is_empty() { "-" } else { &g.launch_args },
+        );
+        ctx.copy_text(body);
+        self.notify("Reporte de compatibilidad copiado al portapapeles.", false);
     }
 
     fn poll_remote(&mut self) {
@@ -1440,6 +1688,10 @@ impl CroxApp {
         }
 
         if let Route::Game(ref game_id) = self.route.clone() {
+            let game_hk_off = self.state.find_game(game_id).map(|g| g.game_hotkeys_disabled).unwrap_or(false);
+            if game_hk_off {
+                return;
+            }
             let keys = [
                 (egui::Key::F1, "F1"), (egui::Key::F2, "F2"), (egui::Key::F3, "F3"),
                 (egui::Key::F4, "F4"), (egui::Key::F5, "F5"), (egui::Key::F6, "F6"),
@@ -1517,6 +1769,22 @@ impl CroxApp {
         }
         if self.show_lua_console {
             self.show_lua_console = false;
+            return;
+        }
+        if self.show_diagnostics_modal {
+            self.show_diagnostics_modal = false;
+            return;
+        }
+        if self.show_presets_modal {
+            self.show_presets_modal = false;
+            return;
+        }
+        if self.show_launch_options_modal {
+            self.show_launch_options_modal = false;
+            return;
+        }
+        if self.show_changelog_modal {
+            self.show_changelog_modal = false;
         }
     }
 }
@@ -1547,6 +1815,21 @@ impl eframe::App for CroxApp {
         if self.start_minimized_pending && !self.dirty {
             self.start_minimized_pending = false;
             ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
+        }
+        // Save valid main window coordinates so next launch restores them safely.
+        if let Some(outer) = ctx.input(|i| i.viewport().outer_rect) {
+            let (x, y) = (outer.min.x, outer.min.y);
+            if x.is_finite() && y.is_finite() && x >= -40.0 && y >= -40.0 && x <= 3600.0 && y <= 2000.0 {
+                let next = Some([x, y]);
+                if self.state.settings.window_pos.map(|p| (p[0] - x).abs() > 8.0 || (p[1] - y).abs() > 8.0).unwrap_or(true) {
+                    self.state.settings.window_pos = next;
+                    self.mark_dirty();
+                }
+            }
+        }
+        if !self.state.settings.maps_enabled && (self.route == Route::Maps || self.game_tab == GameTab::Map) {
+            if self.route == Route::Maps { self.route = Route::Home; }
+            if self.game_tab == GameTab::Map { self.game_tab = GameTab::Customize; }
         }
         let wanted_zoom = if self.state.settings.large_text { 1.15_f32 } else { 1.0_f32 };
         if (ctx.zoom_factor() - wanted_zoom).abs() > 0.001 {
@@ -1735,8 +2018,8 @@ mod library_tests {
         st.games.push(custom);
         let steam = vec![sg(2050650, "Resident Evil 4"), sg(570, "Dota 2"), sg(999001, "Indie Instalado")];
         let epic = vec![eg("Alan Wake 2")];
-        let sync = reconcile_library_state(&mut st, &steam, &epic);
-        assert_eq!((sync.steam, sync.epic, sync.total, sync.added, sync.removed), (3, 1, 4, 4, 0));
+        let sync = reconcile_library_state(&mut st, &steam, &epic, &[], &[]);
+        assert_eq!((sync.steam, sync.epic, sync.gog, sync.xbox, sync.total, sync.added, sync.removed), (3, 1, 0, 0, 4, 4, 0));
         assert_eq!(st.games.len(), 5);
         assert!(st.games.iter().any(|g| g.title == "Dota 2" && g.steam_app_id == Some(570)));
         assert!(st.games.iter().any(|g| g.title == "Indie Instalado" && g.genre == "Steam instalado"));
@@ -1748,12 +2031,12 @@ mod library_tests {
         let re4 = st.games.iter_mut().find(|g| g.steam_app_id == Some(2050650)).unwrap();
         re4.favorite = false;
         re4.mods[0].pinned = true;
-        let sync2 = reconcile_library_state(&mut st, &steam, &epic);
+        let sync2 = reconcile_library_state(&mut st, &steam, &epic, &[], &[]);
         assert_eq!((sync2.added, sync2.removed, sync2.total), (0, 0, 4));
         assert!(st.games.iter().find(|g| g.steam_app_id == Some(2050650)).unwrap().mods[0].pinned);
 
         // Uninstalling from Steam/Epic removes the game; custom .exe stays.
-        let sync3 = reconcile_library_state(&mut st, &steam[..1], &[]);
+        let sync3 = reconcile_library_state(&mut st, &steam[..1], &[], &[], &[]);
         assert_eq!((sync3.steam, sync3.epic, sync3.removed, sync3.total), (1, 0, 3, 1));
         assert_eq!(st.games.len(), 2);
         assert!(st.games.iter().any(|g| g.id == "custom-mine"));
@@ -1765,10 +2048,29 @@ mod library_tests {
     fn removing_installed_game_clears_its_map_pins() {
         let mut st = default_state();
         let steam = vec![sg(2050650, "Resident Evil 4"), sg(1196590, "Resident Evil Village")];
-        reconcile_library_state(&mut st, &steam, &[]);
+        reconcile_library_state(&mut st, &steam, &[], &[], &[]);
         assert!(st.map_pins.iter().any(|p| p.game_id == "steam-2050650"));
-        reconcile_library_state(&mut st, &steam[1..], &[]);
+        reconcile_library_state(&mut st, &steam[1..], &[], &[], &[]);
         assert!(!st.map_pins.iter().any(|p| p.game_id == "steam-2050650"));
         assert!(st.map_pins.iter().any(|p| p.game_id == "steam-1196590"));
+    }
+
+    #[test]
+    fn gog_and_xbox_games_merge_cleanly_into_library() {
+        let mut st = default_state();
+        let gog = vec![GogGame {
+            game_id: "1207658924".into(), display_name: "Witcher 3 GOG".into(),
+            install_dir: PathBuf::from("C:/GOG/W3"), exe_name: "witcher3.exe".into(),
+            exe_path: None, size_bytes: 0, version: "4.04".into(),
+        }];
+        let xbox = vec![XboxGame {
+            package_id: "Sample.Pass".into(), display_name: "Sample Game Pass".into(),
+            install_dir: PathBuf::from("C:/XboxGames/Sample"), exe_name: "game.exe".into(),
+            exe_path: None, size_bytes: 0, version: "Game Pass".into(),
+        }];
+        let sync = reconcile_library_state(&mut st, &[], &[], &gog, &xbox);
+        assert_eq!((sync.gog, sync.xbox, sync.total, sync.added), (1, 1, 2, 2));
+        assert!(st.games.iter().any(|g| g.store_badge() == "GOG" && g.title == "Witcher 3 GOG"));
+        assert!(st.games.iter().any(|g| g.store_badge() == "XBOX" && g.title == "Sample Game Pass"));
     }
 }

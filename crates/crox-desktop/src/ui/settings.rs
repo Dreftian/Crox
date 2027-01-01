@@ -535,6 +535,12 @@ fn general(app: &mut CroxApp, ui: &mut Ui, changed: &mut bool, lang: Language) {
             }
         }
     });
+    row(ui, tr(lang, "Diagnóstico de entorno", "Environment diagnostics"), tr(lang, "Comprueba loopback 127.0.0.1, filtros tipo AdGuard, antivirus, tiendas y estado del motor real.", "Checks 127.0.0.1 loopback, AdGuard-like filters, antivirus, storefronts, and live engine status."), 92.0, |ui, rect| {
+        let b = Rect::from_center_size(Pos2::new(rect.right() - 94.0, rect.center().y), Vec2::new(168.0, 34.0));
+        if button(ui, b, tr(lang, "Abrir diagnóstico…", "Open diagnostics…"), false) {
+            app.show_diagnostics_modal = true;
+        }
+    });
     ui.add_space(4.0);
     if link_line(ui, tr(lang, "¿Necesitas ayuda? Consulta la guía de configuración ↗", "Need help? Read the settings guide ↗"), col([62, 198, 232])) {
         app.notify(tr(lang, "Guía local: tus preferencias se guardan en state.json dentro de la carpeta de configuración de Crox.", "Local guide: your preferences are stored in state.json inside Crox's configuration folder."), false);
@@ -581,6 +587,12 @@ fn personalization(app: &mut CroxApp, ui: &mut Ui, changed: &mut bool, lang: Lan
         let mut disabled = !before;
         toggle_row(ui, tr(lang, "Desactivar la Guía del juego", "Disable game guide"), tr(lang, "Oculta las sugerencias de la guía del juego con IA.", "Hide AI game-guide suggestions."), 80.0, "guide_disabled", &mut disabled, changed);
         if disabled == before { app.state.settings.game_guide_enabled = !disabled; *changed = true; }
+    }
+    {
+        let before = app.state.settings.maps_enabled;
+        let mut disabled = !before;
+        toggle_row(ui, tr(lang, "Ocultar mapas interactivos", "Hide interactive maps"), tr(lang, "Oculta Mapas en la barra lateral y en la ficha de juego si solo usas mods.", "Hides Maps in the sidebar and game detail page if you only use mods."), 80.0, "maps_disabled", &mut disabled, changed);
+        if disabled == before { app.state.settings.maps_enabled = !disabled; *changed = true; }
     }
     {
         let before = app.state.settings.auto_pin_mods;

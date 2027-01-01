@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/media/crox-hero.gif" alt="Recorrido animado por Crox 1.16.1" width="860">
+<img src="docs/media/crox-hero.gif" alt="Recorrido animado por Crox 1.17.0" width="860">
 
 # CROX
 
@@ -8,10 +8,10 @@
 
 Launcher y biblioteca de mods nativo para Windows, escrito en **Rust** con `egui`/`eframe`. Sin Electron, sin navegador empaquetado y sin cuentas obligatorias.
 
-<a href="https://github.com/Dreftian/Crox/releases/tag/v1.16.1"><img src="https://img.shields.io/badge/release-v1.16.1-e7ff0c?style=for-the-badge&labelColor=111318" alt="Release v1.16.1"></a>
+<a href="https://github.com/Dreftian/Crox/releases/tag/v1.17.0"><img src="https://img.shields.io/badge/release-v1.17.0-e7ff0c?style=for-the-badge&labelColor=111318" alt="Release v1.17.0"></a>
 <img src="https://img.shields.io/badge/Rust-1.80%2B-dea584?style=for-the-badge&logo=rust&logoColor=white&labelColor=111318" alt="Rust">
 <img src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-35c8ff?style=for-the-badge&logo=windows11&logoColor=white&labelColor=111318" alt="Windows x64">
-<img src="https://img.shields.io/badge/tests-39%20OK-3ddc84?style=for-the-badge&labelColor=111318" alt="39 tests">
+<img src="https://img.shields.io/badge/tests-46%20OK-3ddc84?style=for-the-badge&labelColor=111318" alt="46 tests">
 
 **[⬇️ Descargar](#-descarga) · [🧩 Funciones](#-qué-incluye) · [📚 Docs](#-documentación)**
 
@@ -23,11 +23,11 @@ Launcher y biblioteca de mods nativo para Windows, escrito en **Rust** con `egui
 
 | Instalador recomendado | Versión portátil |
 |:---|:---|
-| **[Crox-Setup-1.16.1.exe](https://github.com/Dreftian/Crox/releases/download/v1.16.1/Crox-Setup-1.16.1.exe)**<br>Instala por usuario en `%LOCALAPPDATA%\Crox` | **[Crox-1.16.1-portable-win64.zip](https://github.com/Dreftian/Crox/releases/download/v1.16.1/Crox-1.16.1-portable-win64.zip)**<br>Descomprime y ejecuta `crox-desktop.exe` |
+| **[Crox-Setup-1.17.0.exe](https://github.com/Dreftian/Crox/releases/download/v1.17.0/Crox-Setup-1.17.0.exe)**<br>Instala por usuario en `%LOCALAPPDATA%\Crox` | **[Crox-1.17.0-portable-win64.zip](https://github.com/Dreftian/Crox/releases/download/v1.17.0/Crox-1.17.0-portable-win64.zip)**<br>Descomprime y ejecuta `crox-desktop.exe` |
 
 - Windows 10/11 **x64** · no requiere administrador · datos locales en `%APPDATA%\Crox`.
-- Binario `crox-desktop.exe` (15.073.792 bytes) · SHA-256 `0E2CC5501DA5D8E40E69D71AFA2CE6F2C7EF07EA127904B8A0452AA0A0D05E8D`.
-- Los hashes de todos los artefactos están en las notas de la [release v1.16.1](https://github.com/Dreftian/Crox/releases/tag/v1.16.1).
+- Binario `crox-desktop.exe` (15.281.152 bytes) · SHA-256 `5C7055B974EBA1ABD8740E283A34E437514BD205A908CF29412E3DD51AB62D9E`.
+- Los hashes de todos los artefactos están en las notas de la [release v1.17.0](https://github.com/Dreftian/Crox/releases/tag/v1.17.0).
 
 ## 🎬 Un vistazo
 
@@ -47,6 +47,7 @@ Launcher y biblioteca de mods nativo para Windows, escrito en **Rust** con `egui
 - **Pulse y Crox Pro**: pestañas de juegos/ideas, ranking con Boost, recompensa diaria y racha; página Pro completa (planes mensual/anual, secciones de comparación, reseñas de ejemplo, 7 FAQ y CTA).
 - **Configuración**: General, Personalización, Momentos destacados, Historial de sesiones, Accesibilidad, Mi cuenta (Perfil/Facturación/Contraseña) y Notificaciones; temas visuales, sonidos, toggles y sliders.
 - **Detalles de escritorio**: ventana sin bordes, modo bandeja/arranque con Windows, atajos globales, superposición en juego, temas visuales y UI en español/inglés.
+- **Novedades 1.17.0 (comunidad WeMod/Wand)**: reset/limpieza masiva de atajos, presets de mods con nombre por juego, opciones de lanzamiento CLI y `.exe` manual, semáforo automático de compatibilidad (`buildid`) + changelog/reporte copiable, toggle para ocultar mapas interactivos, escáneres GOG Galaxy y Xbox/Game Pass, autodiagnóstico de entorno (loopback/AdGuard/AV/tiendas/motor) y recuperación de ventana fuera de pantalla.
 
 ## 🎮 Motor real: RE2 Revelations 2
 
@@ -71,7 +72,7 @@ Requisitos: Rust stable, toolchain GNU en Windows (`x86_64-pc-windows-gnu`) y la
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Release
 # Instalador NSIS + ZIP portátil en dist/
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Installer
-# Pruebas (39: 14 core + 7 desktop + 18 process; 3 live ignorados)
+# Pruebas (46: 15 core + 8 desktop + 23 process; 3 live ignorados)
 cargo test --workspace --target x86_64-pc-windows-gnu --offline
 ```
 
@@ -84,6 +85,6 @@ cargo test --workspace --target x86_64-pc-windows-gnu --offline
 
 ## 📚 Documentación
 
-[Arquitectura](docs/ARCHITECTURE.md) · [Motor de memoria](docs/MEMORY_ENGINE.md) · [Scripts Lua](docs/SCRIPT_ENGINE.md) · [Paridad visual](docs/VISUAL_FIDELITY.md) · [Arquitectura Wand](docs/WAND_ARCHITECTURE.md) · [Backend REA](docs/WAND_BACKEND_REA.md) · [Procedencia de datos](docs/DATA_PROVENANCE.md) · [Investigación de trainers](docs/TRAINERS_RESEARCH_1.6.md)
+[Arquitectura](docs/ARCHITECTURE.md) · [Motor de memoria](docs/MEMORY_ENGINE.md) · [Scripts Lua](docs/SCRIPT_ENGINE.md) · [Paridad visual](docs/VISUAL_FIDELITY.md) · [Arquitectura Wand](docs/WAND_ARCHITECTURE.md) · [Backend REA](docs/WAND_BACKEND_REA.md) · [Procedencia de datos](docs/DATA_PROVENANCE.md) · [Investigación de trainers](docs/TRAINERS_RESEARCH_1.6.md) · [Hoja de ruta WeMod](docs/WEMOD_COMMUNITY_ROADMAP.md)
 
-<div align="center"><sub>Crox 1.16.1 · Rust + egui · Hecho para jugar sin límites. <a href="https://dreftian.github.io/Crox/">dreftian.github.io/Crox</a></sub></div>
+<div align="center"><sub>Crox 1.17.0 · Rust + egui · Hecho para jugar sin límites. <a href="https://dreftian.github.io/Crox/">dreftian.github.io/Crox</a></sub></div>

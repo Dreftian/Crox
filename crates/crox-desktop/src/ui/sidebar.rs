@@ -3,10 +3,19 @@ use egui::{
     Ui,
 };
 
-use crate::app::{CroxApp, GameTab, Route};
+use crox_core::i18n::tr;
+
+use crate::app::{CroxApp, GameTab, Route, SidebarSort};
 use crate::ui::{col, fid, truncated_galley, FONT_BOLD, FONT_EXTRA, FONT_SEMI};
 
 const TXT: Color32 = Color32::from_rgb(244, 245, 247);
+const TXT_ACTIVE: Color32 = Color32::from_rgb(250, 251, 252);
+const TXT_MUTED: Color32 = Color32::from_rgb(218, 222, 228);
+const ACTIVE_PILL: Color32 = Color32::from_rgb(109, 112, 115);
+const CTX_ACTIVE_PILL: Color32 = Color32::from_rgb(58, 62, 70);
+const FOCUS_CYAN: Color32 = Color32::from_rgb(72, 214, 232);
+const SIDEBAR_LINE: [u8; 3] = [109, 111, 116];
+const CTX_CARD_BG: Color32 = Color32::from_rgb(45, 48, 54);
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum NavIcon { Map, Sparkles, Bolt, Grid, Flame }
@@ -20,10 +29,10 @@ enum NavTarget { Route(Route), Pro }
 enum SidebarAction {
     Navigate(Route),
     Pro,
-    Rescan,
     SetTab(GameTab),
     StartSession(String),
     StopSession,
+    ToggleSortMenu,
 }
 
 /// 260 px sidebar. On the home and regular pages it reproduces Wand's dark navigation rail;
@@ -40,6 +49,36 @@ pub fn render(app: &mut CroxApp, ctx: &egui::Context) {
     const MAP_GAME_IDS: &[u32] = &[3764200, 2050650, 2909400, 2651280, 1196590, 2515020, 1817190, 1030840];
     let has_map = context_game.as_ref().and_then(|g| g.steam_app_id).map(|id| MAP_GAME_IDS.contains(&id)).unwrap_or(false);
     let mut actions: Vec<SidebarAction> = Vec::new();
+    let lang = app.lang();
+    let mut sort_anchor: Option<Pos2> = None;
+    let mut fallback_sort_anchor: Option<Pos2> = None;
+
+    // Sidebar game list: filtered and ordered from the existing library state.
+    let sidebar_games: Vec<crox_core::model::Game> = {
+        let mut games: Vec<_> = app.state.games.iter()
+            .filter(|g| !app.sidebar_hide_incompatible || !g.mods.is_empty())
+            .filter(|g| !app.sidebar_favorites_only || g.favorite)
+            .cloned()
+            .collect();
+        match app.sidebar_sort {
+            SidebarSort::Recent => {
+                let recent: Vec<String> = app.state.sessions.iter().rev().map(|s| s.game_id.clone()).collect();
+                games.sort_by(|a, b| {
+                    let pa = recent.iter().position(|id| id == &a.id).unwrap_or(usize::MAX);
+                    let pb = recent.iter().position(|id| id == &b.id).unwrap_or(usize::MAX);
+                    pa.cmp(&pb).then_with(|| a.title.to_lowercase().cmp(&b.title.to_lowercase()))
+                });
+            }
+            SidebarSort::Alpha => games.sort_by(|a, b| a.title.to_lowercase().cmp(&b.title.to_lowercase())),
+            SidebarSort::MostMods => games.sort_by(|a, b| b.mods.len().cmp(&a.mods.len()).then_with(|| a.title.to_lowercase().cmp(&b.title.to_lowercase()))),
+            SidebarSort::Default => games.sort_by(|a, b| {
+                crate::app::wand_display_rank(a.steam_app_id)
+                    .cmp(&crate::app::wand_display_rank(b.steam_app_id))
+                    .then_with(|| a.title.to_lowercase().cmp(&b.title.to_lowercase()))
+            }),
+        }
+        games
+    };
 
     let profile = app.layout(ctx);
     let compact = profile.compact;
@@ -47,6 +86,7 @@ pub fn render(app: &mut CroxApp, ctx: &egui::Context) {
     egui::SidePanel::left("crox_sidebar")
         .resizable(false)
         .exact_width(side_w)
+        .show_separator_line(false)
         .frame(egui::Frame::new().fill(Color32::TRANSPARENT).inner_margin(Margin::same(0)))
         .show(ctx, |ui| {
             let rect = ui.max_rect();
@@ -78,7 +118,7 @@ pub fn render(app: &mut CroxApp, ctx: &egui::Context) {
             painter.rect_filled(
                 Rect::from_min_max(egui::pos2(origin.x + w - 1.0, origin.y), egui::pos2(origin.x + w, origin.y + h)),
                 0.0,
-                if in_game { Color32::from_white_alpha(10) } else { col([111, 113, 116]) },
+                if in_game { Color32::from_white_alpha(10) } else { col(SIDEBAR_LINE) },
             );
 
             if let Some(game) = &context_game {
@@ -107,42 +147,59 @@ pub fn render(app: &mut CroxApp, ctx: &egui::Context) {
                 let top = nav_top + i as f32 * nav_pitch;
                 let row = Rect::from_min_size(egui::pos2(origin.x, top), egui::vec2(w, nav_row_h));
                 let resp = ui.interact(row, ui.id().with(("sidebar_nav", i)), Sense::click());
-                let active = match target {
-                    NavTarget::Route(r) => app.route == *r,
-                    NavTarget::Pro => false,
-                };
+                // Explicit exact-route match so Route::Architecture and non-nav routes
+                // (Home, Game, Overlay, Processes, Settings) never highlight any main item.
+                let active = matches!(
+                    (&app.route, target),
+                    (Route::Maps, NavTarget::Route(Route::Maps))
+                        | (Route::Clips, NavTarget::Route(Route::Clips))
+                        | (Route::Library, NavTarget::Route(Route::Library))
+                        | (Route::Queue, NavTarget::Route(Route::Queue))
+                );
                 let motion = app.motion_enabled();
                 let ht = ui.ctx().animate_bool_with_time(resp.id.with("h"), resp.hovered(), if motion { 0.16 } else { 0.0 });
-                let at = ui.ctx().animate_bool_with_time(resp.id.with("a"), active, if motion { 0.22 } else { 0.0 });
                 let cy = row.center().y;
+                let icon_col = if active || resp.hovered() { TXT_ACTIVE } else { TXT_MUTED };
+                let active_pill = if in_game { CTX_ACTIVE_PILL } else { ACTIVE_PILL };
+                let icon_cutout = if active {
+                    active_pill
+                } else if in_game {
+                    col([26, 29, 35])
+                } else {
+                    col([34, 37, 42])
+                };
                 if compact {
                     let pill = Rect::from_center_size(egui::pos2(origin.x + w * 0.5, cy), egui::vec2(42.0, 33.0));
-                    let a = (ht * 14.0).max(at * 26.0);
-                    if a > 0.5 {
-                        painter.rect_filled(pill, 8.0, Color32::from_white_alpha(a as u8));
+                    if active {
+                        painter.rect_filled(pill, 8.0, active_pill);
+                        if !in_game { painter.rect_stroke(pill, 8.0, Stroke::new(1.2_f32, FOCUS_CYAN), egui::StrokeKind::Inside); }
+                    } else if ht > 0.01 {
+                        painter.rect_filled(pill, 8.0, Color32::from_white_alpha((16.0 * ht) as u8));
                     }
                     let grow = 18.0 + 2.0 * ht;
-                    paint_nav_icon(&painter, *icon, Rect::from_center_size(pill.center(), egui::vec2(grow, grow)), TXT);
+                    paint_nav_icon(&painter, *icon, Rect::from_center_size(pill.center(), egui::vec2(grow, grow)), icon_col, icon_cutout);
                 } else {
-                    let a = (ht * 14.0).max(at * 24.0);
-                    if a > 0.5 {
-                        let inset = 8.0 - 4.0 * at;
-                        painter.rect_filled(
-                            Rect::from_min_size(egui::pos2(origin.x + inset, top + 2.0), egui::vec2(w - inset * 2.0, nav_row_h - 3.6)),
-                            7.0,
-                            Color32::from_white_alpha(a as u8),
-                        );
+                    let pill = Rect::from_min_size(egui::pos2(origin.x + 8.0, top + 2.0), egui::vec2(w - 16.0, nav_row_h - 3.6));
+                    if active {
+                        painter.rect_filled(pill, 8.0, active_pill);
+                        if !in_game { painter.rect_stroke(pill, 8.0, Stroke::new(1.2_f32, FOCUS_CYAN), egui::StrokeKind::Inside); }
+                    } else if ht > 0.01 {
+                        painter.rect_filled(pill, 8.0, Color32::from_white_alpha((16.0 * ht) as u8));
                     }
-                                        let icon_rect = if *icon == NavIcon::Sparkles {
+                    let icon_rect = if *icon == NavIcon::Sparkles {
                         Rect::from_center_size(egui::pos2(origin.x + 33.0 + 2.0 * ht, cy), egui::vec2(18.0 + 1.6 * ht, 18.0 + 1.6 * ht))
                     } else {
                         Rect::from_center_size(egui::pos2(origin.x + 33.0 + 2.0 * ht, cy), egui::vec2(16.0 + 1.4 * ht, 16.0 + 1.4 * ht))
                     };
-                    paint_nav_icon(&painter, *icon, icon_rect, TXT);
-                let label_galley = truncated_galley(&painter, label, fid(nav_font, FONT_BOLD), TXT, (w - 64.0).max(80.0));
-                    painter.galley(egui::pos2(origin.x + 52.0, cy - label_galley.size().y * 0.5), label_galley, TXT);
+                    paint_nav_icon(&painter, *icon, icon_rect, icon_col, icon_cutout);
+                    let label_col = if active || resp.hovered() { TXT_ACTIVE } else { TXT_MUTED };
+                    let label_galley = truncated_galley(&painter, label, fid(nav_font, FONT_BOLD), label_col, (w - 64.0).max(80.0));
+                    painter.galley(egui::pos2(origin.x + 52.0, cy - label_galley.size().y * 0.5), label_galley, label_col);
                     if *icon == NavIcon::Flame && w >= 256.0 {
-                        paint_gift(&painter, egui::pos2(origin.x + w - 35.5, cy));
+                        let gift_c = egui::pos2(origin.x + w - 35.5, cy);
+                        paint_gift(&painter, gift_c);
+                        let gift_resp = ui.interact(Rect::from_center_size(gift_c, egui::vec2(26.0, 26.0)), ui.id().with("sidebar_gift"), Sense::hover());
+                        gift_resp.on_hover_text(tr(lang, "¡Caja de recompensas lista!", "Reward box ready!"));
                     }
                 }
                 if resp.on_hover_cursor(CursorIcon::PointingHand).clicked() {
@@ -155,13 +212,20 @@ pub fn render(app: &mut CroxApp, ctx: &egui::Context) {
 
             // "MIS JUEGOS  N" header with book glyph and sort / rescan button.
             let header_cy = origin.y + if compact { if in_game { 449.0 + map_shift } else { 231.0 } } else if in_game { 398.0 + map_shift } else { 217.0 };
+            fallback_sort_anchor = Some(if compact {
+                egui::pos2(origin.x + w * 0.5, header_cy)
+            } else {
+                egui::pos2(origin.x + w - 39.0, header_cy - 0.5)
+            });
+            let sidebar_count = sidebar_games.len();
             if compact {
                 let sort_rect = Rect::from_center_size(egui::pos2(origin.x + w * 0.5, header_cy), egui::vec2(40.0, 28.0));
                 let sort_resp = ui.interact(sort_rect, ui.id().with("sidebar_sort"), Sense::click());
                 if sort_resp.hovered() { painter.circle_filled(sort_rect.center(), 15.0, Color32::from_white_alpha(14)); }
                 paint_book_icon(&painter, Rect::from_center_size(sort_rect.center(), egui::vec2(19.0, 13.0)), TXT);
-                if sort_resp.on_hover_cursor(CursorIcon::PointingHand).on_hover_text("Re-escanear biblioteca").clicked() {
-                    actions.push(SidebarAction::Rescan);
+                if sort_resp.on_hover_cursor(CursorIcon::PointingHand).on_hover_text(tr(lang, "Ordenación y filtros de la barra lateral", "Sidebar sorting and filters")).clicked() {
+                    sort_anchor = Some(sort_rect.center());
+                    actions.push(SidebarAction::ToggleSortMenu);
                 }
             } else {
                 let icon_x = origin.x + 24.0;
@@ -169,13 +233,14 @@ pub fn render(app: &mut CroxApp, ctx: &egui::Context) {
                 let header_title = painter.layout_no_wrap("MIS JUEGOS".to_owned(), fid(11.1, FONT_BOLD), TXT);
                 let title_w = header_title.size().x;
                 painter.text(egui::pos2(origin.x + 52.0, header_cy + 0.2), Align2::LEFT_CENTER, "MIS JUEGOS", fid(11.1, FONT_BOLD), TXT);
-                painter.text(egui::pos2(origin.x + 52.0 + title_w + 7.0, header_cy + 0.2), Align2::LEFT_CENTER, format!("{}", app.state.games.iter().filter(|g| !g.mods.is_empty()).count()), fid(10.8, FONT_SEMI), TXT);
+                painter.text(egui::pos2(origin.x + 52.0 + title_w + 7.0, header_cy + 0.2), Align2::LEFT_CENTER, format!("{}", sidebar_count), fid(10.8, FONT_SEMI), TXT);
                 let sort_rect = Rect::from_center_size(egui::pos2(origin.x + w - 39.0, header_cy - 0.5), egui::vec2(30.0, 24.0));
                 let sort_resp = ui.interact(sort_rect, ui.id().with("sidebar_sort"), Sense::click());
                 if sort_resp.hovered() { painter.circle_filled(sort_rect.center(), 11.0, Color32::from_white_alpha(14)); }
                 paint_sort_icon(&painter, sort_rect.center());
-                if sort_resp.on_hover_cursor(CursorIcon::PointingHand).on_hover_text("Re-escanear biblioteca de Steam / Epic").clicked() {
-                    actions.push(SidebarAction::Rescan);
+                if sort_resp.on_hover_cursor(CursorIcon::PointingHand).on_hover_text(tr(lang, "Ordenación y filtros de la barra lateral", "Sidebar sorting and filters")).clicked() {
+                    sort_anchor = Some(sort_rect.center());
+                    actions.push(SidebarAction::ToggleSortMenu);
                 }
             }
 
@@ -191,29 +256,23 @@ pub fn render(app: &mut CroxApp, ctx: &egui::Context) {
                     egui::ScrollArea::vertical().id_salt("crox_sidebar_games_scroll").auto_shrink([false, false]).scroll_bar_visibility(vis).show(ui, |ui| {
                         ui.spacing_mut().item_spacing = egui::vec2(0.0, 0.0);
                         let child_painter = ui.painter().clone();
-                        let mut sidebar_games: Vec<_> = app.state.games.iter().filter(|g| !g.mods.is_empty()).collect();
-                        sidebar_games.sort_by(|a, b| {
-                            crate::app::wand_display_rank(a.steam_app_id)
-                                .cmp(&crate::app::wand_display_rank(b.steam_app_id))
-                                .then_with(|| a.title.to_lowercase().cmp(&b.title.to_lowercase()))
-                        });
-                        for game in sidebar_games {
+                        for game in &sidebar_games {
                             let (row, resp) = ui.allocate_exact_size(egui::vec2(w, row_h), Sense::click());
                             let selected = matches!(&app.route, Route::Game(cur) if cur == &game.id);
                             let motion = app.motion_enabled();
                             let ht = child_painter.ctx().animate_bool_with_time(resp.id.with("h"), resp.hovered(), if motion { 0.15 } else { 0.0 });
-                            let st = child_painter.ctx().animate_bool_with_time(resp.id.with("s"), selected, if motion { 0.20 } else { 0.0 });
                             let cy = row.center().y;
-                            let alpha_row = if compact { (ht * 14.0).max(st * 36.0) } else { (ht * 12.0).max(st * if in_game { 36.0 } else { 20.0 }) };
-                            if alpha_row > 0.5 {
-                                if compact {
-                                    let pill = Rect::from_center_size(row.center(), egui::vec2(42.0, row_h - 4.0));
-                                    child_painter.rect_filled(pill, 7.0, Color32::from_white_alpha(alpha_row as u8));
-                                } else {
-                                    let base_inset = if in_game { 10.0 } else { 6.0 };
-                                    let inset = base_inset + 3.0 * (1.0 - st.max(ht));
-                                    child_painter.rect_filled(Rect::from_min_size(egui::pos2(row.left() + inset, row.top() + 2.0), egui::vec2(w - inset - 8.0, row_h - 4.0)), 7.0, Color32::from_white_alpha(alpha_row as u8));
-                                                                    }
+                            let pill = if compact {
+                                Rect::from_center_size(row.center(), egui::vec2(42.0, row_h - 4.0))
+                            } else {
+                                Rect::from_min_size(egui::pos2(row.left() + 8.0, row.top() + 2.0), egui::vec2(w - 16.0, row_h - 4.0))
+                            };
+                            if selected {
+                                let row_pill = if in_game { CTX_ACTIVE_PILL } else { ACTIVE_PILL };
+                                child_painter.rect_filled(pill, 7.0, row_pill);
+                                if !in_game { child_painter.rect_stroke(pill, 7.0, Stroke::new(1.2_f32, FOCUS_CYAN), egui::StrokeKind::Inside); }
+                            } else if ht > 0.01 {
+                                child_painter.rect_filled(pill, 7.0, Color32::from_white_alpha((16.0 * ht) as u8));
                             }
                             let icon_rect = if compact { Rect::from_center_size(row.center(), egui::vec2(24.0, 24.0)) } else { Rect::from_center_size(egui::pos2(origin.x + 33.0 + 2.0 * ht, cy), egui::vec2(20.0 + 1.4 * ht, 20.0 + 1.4 * ht)) };
                             let tex = game.steam_app_id.and_then(|id| app.art.icon(id).or_else(|| app.art.row(id)));
@@ -231,11 +290,12 @@ pub fn render(app: &mut CroxApp, ctx: &egui::Context) {
                                 let font = fid(if in_game { 13.5 } else { 13.75 }, FONT_SEMI);
                                 let mut max_w = if game.title == "The Last of Us Part II Remastered" { 190.0 } else { w - 69.5 };
                                 if selected && in_game { max_w = w - 86.0; }
-                                let galley = truncated_galley(&child_painter, &game.title, font, TXT, max_w);
-                                child_painter.galley(egui::pos2(row.left() + 52.0, cy - galley.size().y * 0.5 - 1.0), galley, TXT);
+                                let label_col = if selected || resp.hovered() { TXT_ACTIVE } else { TXT_MUTED };
+                                let galley = truncated_galley(&child_painter, &game.title, font, label_col, max_w);
+                                child_painter.galley(egui::pos2(row.left() + 52.0, cy - galley.size().y * 0.5), galley, label_col);
                                 if selected && in_game {
                                     for dx in [-4.0_f32, 0.0, 4.0] {
-                                        child_painter.circle_filled(egui::pos2(row.left() + w - 24.0 + dx, cy), 1.4, TXT);
+                                        child_painter.circle_filled(egui::pos2(row.left() + w - 24.0 + dx, cy), 1.4, TXT_ACTIVE);
                                     }
                                 }
                             }
@@ -248,12 +308,12 @@ pub fn render(app: &mut CroxApp, ctx: &egui::Context) {
             }
         });
 
+    let toggled_sort = actions.iter().any(|a| matches!(a, SidebarAction::ToggleSortMenu));
     for action in actions {
         match action {
-            SidebarAction::Navigate(route) => app.navigate(route),
-            SidebarAction::Pro => app.show_pro_modal = true,
-            SidebarAction::Rescan => app.rescan_steam(),
-            SidebarAction::SetTab(tab) => {
+            SidebarAction::Navigate(route) => { app.show_sidebar_sort_menu = false; app.navigate(route); }
+            SidebarAction::Pro => { app.show_sidebar_sort_menu = false; app.show_pro_modal = true; }
+                SidebarAction::SetTab(tab) => {
                 if let Route::Game(id) = &app.route {
                     if tab == GameTab::Map { app.selected_map_game = id.clone(); }
                 }
@@ -261,6 +321,19 @@ pub fn render(app: &mut CroxApp, ctx: &egui::Context) {
             }
             SidebarAction::StartSession(id) => app.start_session(&id),
             SidebarAction::StopSession => app.stop_session(),
+            SidebarAction::ToggleSortMenu => {
+                app.show_sidebar_sort_menu = !app.show_sidebar_sort_menu;
+                if app.show_sidebar_sort_menu {
+                    app.show_help_menu = false; app.show_remote_pro_card = false;
+                    app.show_notifications_popover = false; app.show_profile_menu = false;
+                    app.show_search_overlay = false;
+                }
+            }
+        }
+    }
+    if app.show_sidebar_sort_menu {
+        if let Some(anchor) = sort_anchor.or(fallback_sort_anchor) {
+            render_sidebar_sort_menu(app, ctx, anchor, toggled_sort);
         }
     }
 }
@@ -315,9 +388,10 @@ fn draw_context_block(
             let pill = Rect::from_center_size(egui::pos2(cx, cy), egui::vec2(44.0, 32.0));
             let resp = ui.interact(pill, ui.id().with(("sidebar_subtab_compact", i)), Sense::click());
             let selected = app.game_tab == *tab || (*tab == GameTab::Tools && app.game_tab == GameTab::Sessions);
-            if selected { painter.rect_filled(pill, 8.0, Color32::from_white_alpha(44)); }
-            else if resp.hovered() { painter.rect_filled(pill, 8.0, Color32::from_white_alpha(18)); }
-            paint_sub_icon(painter, *icon, Rect::from_center_size(pill.center(), egui::vec2(19.0, 19.0)), TXT);
+            if selected { painter.rect_filled(pill, 8.0, CTX_ACTIVE_PILL); }
+            else if resp.hovered() { painter.rect_filled(pill, 8.0, Color32::from_white_alpha(16)); }
+            let cutout = if selected { CTX_ACTIVE_PILL } else { col([26, 29, 35]) };
+            paint_sub_icon(painter, *icon, Rect::from_center_size(pill.center(), egui::vec2(19.0, 19.0)), if selected || resp.hovered() { TXT_ACTIVE } else { TXT_MUTED }, cutout);
             if resp.on_hover_cursor(CursorIcon::PointingHand).clicked() { actions.push(SidebarAction::SetTab(*tab)); }
         }
         return;
@@ -326,7 +400,8 @@ fn draw_context_block(
     // Tarjeta translúcida del juego activo (como la barra contextual de Wand).
     let card_h = if has_map { 199.0 } else { 170.0 };
     let card_rect = Rect::from_min_size(egui::pos2(origin.x + 2.0, origin.y + 4.0), egui::vec2(w - 10.0, card_h));
-    painter.rect_filled(card_rect, 10.0, Color32::from_rgb(61, 64, 70));
+    painter.rect_filled(card_rect, 10.0, CTX_CARD_BG);
+    painter.rect_stroke(card_rect, 10.0, Stroke::new(1.0_f32, Color32::from_white_alpha(14)), egui::StrokeKind::Inside);
     let icon_rect = Rect::from_min_size(egui::pos2(origin.x + 23.0, row_cy - 12.0), egui::vec2(24.0, 24.0));
     let tex = game.steam_app_id.and_then(|id| app.art.icon(id).or_else(|| app.art.row(id)));
     if let Some(tid) = tex {
@@ -368,7 +443,7 @@ fn draw_context_block(
 
     // Subnavegación contextual: Mapa solo aparece en los juegos con mapas compatibles.
     let mut tabs: Vec<(GameTab, &str, SubIcon, bool, f32, f32)> = vec![(GameTab::Customize, "Personalizar", SubIcon::Sliders, false, 68.0, 31.0)];
-    if has_map { tabs.push((GameTab::Map, "Mapa", SubIcon::Map, true, 99.5, 27.0)); }
+        if has_map { tabs.push((GameTab::Map, "Mapa", SubIcon::Map, false, 99.5, 27.0)); }
     let base = if has_map { 131.0 } else { 99.5 };
     tabs.push((GameTab::Clips, "Mejores momentos", SubIcon::Clips, true, base, 27.0));
     tabs.push((GameTab::Tools, "Sugerencias", SubIcon::Chat, true, base + 32.0, 27.0));
@@ -378,16 +453,18 @@ fn draw_context_block(
         let resp = ui.interact(row, ui.id().with(("sidebar_subtab", i)), Sense::click());
         let selected = app.game_tab == *tab || (*tab == GameTab::Tools && app.game_tab == GameTab::Sessions);
         if selected {
-            painter.rect_filled(row, 8.0, Color32::from_rgb(116, 118, 122));
+            painter.rect_filled(row, 8.0, CTX_ACTIVE_PILL);
         } else if resp.hovered() {
-            painter.rect_filled(row, 8.0, Color32::from_white_alpha(22));
+            painter.rect_filled(row, 8.0, Color32::from_white_alpha(16));
         }
         let cy = row.center().y;
         let icon_rect = Rect::from_min_size(egui::pos2(origin.x + 25.0, cy - 8.0), egui::vec2(16.0, 16.0));
-        paint_sub_icon(painter, *icon, icon_rect, TXT);
+        let row_fg = if selected || resp.hovered() { TXT_ACTIVE } else { TXT_MUTED };
+        let cutout = if selected { CTX_ACTIVE_PILL } else { CTX_CARD_BG };
+        paint_sub_icon(painter, *icon, icon_rect, row_fg, cutout);
         let narrow = w < 256.0;
         let font = fid(if i == 0 { 15.0 } else { 14.2 }, FONT_BOLD);
-        painter.text(egui::pos2(origin.x + 52.0, cy + 0.2), Align2::LEFT_CENTER, *label, font.clone(), TXT);
+        painter.text(egui::pos2(origin.x + 52.0, cy + 0.2), Align2::LEFT_CENTER, *label, font.clone(), row_fg);
         if *is_new {
             let label_w = painter.layout_no_wrap((*label).to_owned(), font.clone(), TXT).size().x;
             let bw = if narrow { 42.0 } else { 47.0 };
@@ -400,7 +477,7 @@ fn draw_context_block(
     }
 }
 
-fn paint_sub_icon(painter: &Painter, icon: SubIcon, r: Rect, color: Color32) {
+fn paint_sub_icon(painter: &Painter, icon: SubIcon, r: Rect, color: Color32, cutout_bg: Color32) {
     let x = r.left();
     let y = r.top();
     let p = |dx: f32, dy: f32| egui::pos2(x + dx, y + dy);
@@ -412,8 +489,6 @@ fn paint_sub_icon(painter: &Painter, icon: SubIcon, r: Rect, color: Color32) {
             }
         }
         SubIcon::Map => {
-            let bg = Color32::TRANSPARENT;
-            let _ = bg;
             for pts in [
                 vec![p(0.2, 2.3), p(5.7, 0.8), p(5.7, 13.2), p(0.2, 14.8)],
                 vec![p(6.25, 0.5), p(9.8, 2.5), p(9.8, 15.5), p(6.25, 13.5)],
@@ -425,13 +500,13 @@ fn paint_sub_icon(painter: &Painter, icon: SubIcon, r: Rect, color: Color32) {
         SubIcon::Clips => {
             painter.rect_filled(Rect::from_min_size(p(0.8, 0.8), egui::vec2(10.2, 10.0)), 2.4, color);
             painter.rect_filled(Rect::from_min_size(p(4.4, 4.2), egui::vec2(11.4, 11.4)), 3.0, color);
-            painter.add(Shape::convex_polygon(vec![p(8.0, 7.2), p(8.0, 12.6), p(12.4, 9.9)], Color32::from_rgb(68, 71, 77), Stroke::NONE));
+            painter.add(Shape::convex_polygon(vec![p(8.0, 7.2), p(8.0, 12.6), p(12.4, 9.9)], cutout_bg, Stroke::NONE));
         }
         SubIcon::Chat => {
             painter.rect_filled(Rect::from_min_size(p(0.5, 1.0), egui::vec2(15.0, 11.5)), 3.4, color);
             painter.add(Shape::convex_polygon(vec![p(3.2, 11.0), p(2.0, 15.2), p(6.8, 12.0)], color, Stroke::NONE));
             for dx in [4.6_f32, 8.0, 11.4] {
-                painter.circle_filled(p(dx, 6.8), 1.35, Color32::from_rgb(68, 71, 77));
+                painter.circle_filled(p(dx, 6.8), 1.35, cutout_bg);
             }
         }
     }
@@ -445,11 +520,10 @@ fn lerp_rgb(a: [u8; 3], b: [u8; 3], t: f32) -> [u8; 3] {
     ]
 }
 
-fn paint_nav_icon(painter: &Painter, kind: NavIcon, r: Rect, color: Color32) {
+fn paint_nav_icon(painter: &Painter, kind: NavIcon, r: Rect, color: Color32, bg: Color32) {
     let x = r.left();
     let y = r.top();
     let p = |dx: f32, dy: f32| egui::pos2(x + dx, y + dy);
-    let bg = col([35, 38, 43]);
     match kind {
         NavIcon::Map => {
             for pts in [
@@ -520,4 +594,101 @@ fn paint_sort_icon(painter: &Painter, c: Pos2) {
     painter.line_segment([c + egui::vec2(3.3, -6.0), c + egui::vec2(3.3, 6.0)], s);
     painter.line_segment([c + egui::vec2(0.6, 3.0), c + egui::vec2(3.3, 6.0)], s);
     painter.line_segment([c + egui::vec2(6.0, 3.0), c + egui::vec2(3.3, 6.0)], s);
+}
+
+/// Wand-style "Ordenación y filtros de la barra lateral" popover opened by the swap_vert button.
+fn render_sidebar_sort_menu(app: &mut CroxApp, ctx: &egui::Context, anchor: Pos2, just_opened: bool) {
+    let lang = app.lang();
+    let screen = ctx.screen_rect();
+    let width = 272.0_f32;
+    let height = 292.0_f32;
+    let x = (anchor.x - width + 22.0).clamp(10.0, (screen.right() - width - 10.0).max(10.0));
+    let y = (anchor.y + 18.0).clamp(64.0, (screen.bottom() - height - 10.0).max(64.0));
+    let mut close = false;
+    if !just_opened {
+        egui::Area::new(egui::Id::new("crox_sidebar_sort_backdrop"))
+            .order(egui::Order::Foreground)
+            .fixed_pos(Pos2::ZERO)
+            .fade_in(false)
+            .show(ctx, |ui| {
+                if ui.allocate_rect(screen, Sense::click()).clicked() { close = true; }
+            });
+    }
+    let mut new_sort: Option<SidebarSort> = None;
+    let mut toggle_fav = false;
+    let mut toggle_hide = false;
+    egui::Area::new(egui::Id::new("crox_sidebar_sort_menu"))
+        .order(egui::Order::Foreground)
+        .fixed_pos(egui::pos2(x, y))
+        .fade_in(false)
+        .show(ctx, |ui| {
+            let (panel, _) = ui.allocate_exact_size(egui::vec2(width, height), Sense::hover());
+            let p = ui.painter().clone();
+            p.rect_filled(panel.translate(egui::vec2(0.0, 10.0)), 16.0, Color32::from_black_alpha(96));
+            p.rect_filled(panel, 12.0, Color32::from_rgb(48, 51, 58));
+            p.rect_stroke(panel, 12.0, Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(255, 255, 255, 34)), egui::StrokeKind::Inside);
+            let left = panel.left() + 8.0;
+            let row_w = width - 16.0;
+            let mut yy = panel.top() + 10.0;
+            p.text(Pos2::new(left + 8.0, yy + 8.0), Align2::LEFT_CENTER, tr(lang, "ORDENAR", "SORT BY"), fid(10.2, FONT_BOLD), Color32::from_rgb(164, 168, 176));
+            yy += 22.0;
+            let sorts: [(SidebarSort, &str); 4] = [
+                (SidebarSort::Recent, tr(lang, "Jugados recientemente", "Recently played")),
+                (SidebarSort::Alpha, tr(lang, "Alfabético (A–Z)", "Alphabetical (A–Z)")),
+                (SidebarSort::Default, tr(lang, "Ranking de Crox", "Crox ranking")),
+                (SidebarSort::MostMods, tr(lang, "Más mods primero", "Most mods first")),
+            ];
+            for (i, (sort, label)) in sorts.iter().enumerate() {
+                let r = Rect::from_min_size(Pos2::new(left, yy), egui::vec2(row_w, 34.0));
+                let resp = ui.interact(r, ui.id().with(("sidebar_sort_row", i)), Sense::click());
+                let selected = app.sidebar_sort == *sort;
+                if selected {
+                    p.rect_filled(r, 8.0, ACTIVE_PILL);
+                    p.rect_stroke(r, 8.0, Stroke::new(1.2_f32, FOCUS_CYAN), egui::StrokeKind::Inside);
+                } else if resp.hovered() {
+                    p.rect_filled(r, 8.0, Color32::from_white_alpha(16));
+                }
+                let c = Pos2::new(r.left() + 18.0, r.center().y);
+                p.circle_stroke(c, 7.0, Stroke::new(1.4_f32, if selected { Color32::WHITE } else { Color32::from_rgb(188, 192, 200) }));
+                if selected { p.circle_filled(c, 3.4, FOCUS_CYAN); }
+                p.text(Pos2::new(r.left() + 34.0, r.center().y + 0.2), Align2::LEFT_CENTER, *label, fid(13.4, if selected { FONT_BOLD } else { FONT_SEMI }), if selected { TXT_ACTIVE } else { TXT_MUTED });
+                if resp.on_hover_cursor(CursorIcon::PointingHand).clicked() { new_sort = Some(*sort); }
+                yy += 34.0;
+            }
+            yy += 8.0;
+            p.line_segment([Pos2::new(left + 4.0, yy), Pos2::new(panel.right() - 12.0, yy)], Stroke::new(1.0_f32, Color32::from_rgb(109, 111, 116)));
+            yy += 9.0;
+            p.text(Pos2::new(left + 8.0, yy + 8.0), Align2::LEFT_CENTER, tr(lang, "FILTRAR", "FILTER"), fid(10.2, FONT_BOLD), Color32::from_rgb(164, 168, 176));
+            yy += 22.0;
+            let filters: [(&str, bool, u8); 2] = [
+                (tr(lang, "Solo favoritos", "Favorites only"), app.sidebar_favorites_only, 0),
+                (tr(lang, "Ocultar juegos no compatibles", "Hide incompatible games"), app.sidebar_hide_incompatible, 1),
+            ];
+            for (label, on, idx) in filters {
+                let r = Rect::from_min_size(Pos2::new(left, yy), egui::vec2(row_w, 34.0));
+                let resp = ui.interact(r, ui.id().with(("sidebar_filter_row", idx)), Sense::click());
+                if on {
+                    p.rect_filled(r, 8.0, Color32::from_white_alpha(20));
+                } else if resp.hovered() {
+                    p.rect_filled(r, 8.0, Color32::from_white_alpha(16));
+                }
+                let box_r = Rect::from_center_size(Pos2::new(r.left() + 18.0, r.center().y), egui::vec2(16.0, 16.0));
+                p.rect_filled(box_r, 4.0, if on { FOCUS_CYAN } else { Color32::from_rgb(36, 39, 45) });
+                p.rect_stroke(box_r, 4.0, Stroke::new(if on { 1.2_f32 } else { 1.4_f32 }, if on { FOCUS_CYAN } else { Color32::from_rgb(170, 174, 182) }), egui::StrokeKind::Inside);
+                if on {
+                    let c = box_r.center();
+                    p.line_segment([Pos2::new(c.x - 3.6, c.y + 0.2), Pos2::new(c.x - 1.0, c.y + 3.0)], Stroke::new(1.9_f32, Color32::from_rgb(16, 24, 30)));
+                    p.line_segment([Pos2::new(c.x - 1.0, c.y + 3.0), Pos2::new(c.x + 4.0, c.y - 3.0)], Stroke::new(1.9_f32, Color32::from_rgb(16, 24, 30)));
+                }
+                p.text(Pos2::new(r.left() + 34.0, r.center().y + 0.2), Align2::LEFT_CENTER, label, fid(13.2, FONT_SEMI), if on { TXT_ACTIVE } else { TXT_MUTED });
+                if resp.on_hover_cursor(CursorIcon::PointingHand).clicked() {
+                    if idx == 0 { toggle_fav = true; } else { toggle_hide = true; }
+                }
+                yy += 34.0;
+            }
+        });
+    if let Some(s) = new_sort { app.sidebar_sort = s; }
+    if toggle_fav { app.sidebar_favorites_only = !app.sidebar_favorites_only; }
+    if toggle_hide { app.sidebar_hide_incompatible = !app.sidebar_hide_incompatible; }
+    if close { app.show_sidebar_sort_menu = false; }
 }

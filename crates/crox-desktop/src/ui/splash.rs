@@ -85,7 +85,8 @@ pub fn render(app: &mut CroxApp, ctx: &egui::Context) {
             }
             let dots_color = Color32::from_rgb(136, 122, 170);
             painter.text(Pos2::new(center_x, cy + 36.0), Align2::CENTER_CENTER, tr(lang, "Cargando...", "Loading..."), fid(12.0, FONT_SEMI), dots_color);
-            painter.text(Pos2::new(center_x, rect.bottom() - 30.0), Align2::CENTER_CENTER, "CROX 1.6  ·  Rust + egui  ·  Windows x64", fid(10.5, FONT_SEMI), Color32::from_white_alpha(100));
+            let ver = format!("CROX {}  ·  Rust + egui  ·  Windows x64", env!("CARGO_PKG_VERSION"));
+            painter.text(Pos2::new(center_x, rect.bottom() - 30.0), Align2::CENTER_CENTER, ver, fid(10.5, FONT_SEMI), Color32::from_white_alpha(100));
             // Barra de progreso fina y desvanecido final.
             let p = ((elapsed / total.max(0.2)) * 100.0).clamp(0.0, 100.0);
             let bar_w = (w * 0.16).clamp(160.0, 240.0);

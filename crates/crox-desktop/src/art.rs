@@ -146,6 +146,7 @@ pub struct ArtCache {
     /// Custom C-R-O-X block wordmark built in Wand's geometric lettering (725×109 grid).
     pub logo: Option<TextureHandle>,
     /// Original Crox Pro artwork (cosmic hero + UI mock-up banners), generated for this project.
+    #[allow(dead_code)]
     maps: HashMap<u32, TextureHandle>,
     pulse: Vec<TextureHandle>,
     /// Wand 12.82 reference artwork used by the Crox 1.8 parity pass (Pro page, hero, clips).
@@ -229,6 +230,7 @@ impl ArtCache {
         self.highlights.get(index).map(TextureHandle::id)
     }
 
+    #[allow(dead_code)]
     pub fn map_bg(&self, app_id: u32) -> Option<TextureId> {
         self.maps.get(&app_id).map(TextureHandle::id)
     }

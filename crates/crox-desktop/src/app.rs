@@ -65,6 +65,20 @@ pub enum SortOrder {
     Name,
 }
 
+/// Criterio de ordenación/filtrado de la lista "Mis juegos" de la barra lateral (paridad Wand).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SidebarSort {
+    /// Orden curado de Crox (ranking) y después alfabético.
+    #[default]
+    Default,
+    /// Jugados recientemente: primero los que aparecen en el historial de sesiones más reciente.
+    Recent,
+    /// Alfabético (A–Z).
+    Alpha,
+    /// Más mods primero.
+    MostMods,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SettingsSection {
     General,
@@ -359,6 +373,17 @@ pub struct CroxApp {
     pub applied_theme: Option<WandTheme>,
     pub startup_synced: Option<(bool, bool)>,
     pub start_minimized_pending: bool,
+    /// Popover de ayuda del botón "?" de la barra superior.
+    pub show_help_menu: bool,
+    /// Tarjeta flotante "Aplicación Remote PRO" del botón de dispositivos.
+    pub show_remote_pro_card: bool,
+    /// Popover de notificaciones del botón de reloj (alarm).
+    pub show_notifications_popover: bool,
+    /// Menú de ordenación y filtros de la barra lateral (botón swap_vert de MIS JUEGOS).
+    pub show_sidebar_sort_menu: bool,
+    pub sidebar_sort: SidebarSort,
+    pub sidebar_favorites_only: bool,
+    pub sidebar_hide_incompatible: bool,
 }
 
 impl CroxApp {
@@ -504,6 +529,13 @@ impl CroxApp {
             applied_theme: None,
             startup_synced: Some((initial_theme_auto_start, initial_theme_start_min)),
             start_minimized_pending: std::env::args().any(|a| a == "--minimized"),
+            show_help_menu: false,
+            show_remote_pro_card: false,
+            show_notifications_popover: false,
+            show_sidebar_sort_menu: false,
+            sidebar_sort: SidebarSort::Default,
+            sidebar_favorites_only: false,
+            sidebar_hide_incompatible: true,
         };
         app.apply_theme(&cc.egui_ctx, initial_theme);
         if phantom_on > 0 {
@@ -539,6 +571,11 @@ impl CroxApp {
             "architecture" => { self.route = Route::Architecture; }
             "pro" => { self.show_pro_modal = true; }
             "profile" => { self.show_profile_menu = true; }
+            "help" => { self.show_help_menu = true; }
+            "remote" => { self.show_remote_pro_card = true; }
+            "notifications" => { self.show_notifications_popover = true; }
+            "sidebar:sort" => { self.show_sidebar_sort_menu = true; }
+            "library:empty" => { self.route = Route::Library; self.library_search = "zzz-sin-coincidencias".into(); }
             "re2" => {
                 if let Some(g) = self.state.games.iter().find(|g| g.steam_app_id == Some(287290)) {
                     self.route = Route::Game(g.id.clone());
@@ -549,6 +586,18 @@ impl CroxApp {
                     self.route = Route::Game(g.id.clone());
                 }
             }
+            "mafia" => {
+                if let Some(g) = self.state.games.iter().find(|g| g.steam_app_id == Some(1030840)) {
+                    self.route = Route::Game(g.id.clone());
+                }
+            }
+            "map:req" => {
+                if let Some(g) = self.state.games.iter().find(|g| g.steam_app_id == Some(3764200)) {
+                    self.selected_map_game = g.id.clone();
+                    self.map_explorer = true;
+                }
+                self.route = Route::Maps;
+            }
             "settings:general" => { self.show_settings_overlay = true; self.settings_section = SettingsSection::General; }
             "settings:personalization" => { self.show_settings_overlay = true; self.settings_section = SettingsSection::Personalization; }
             "settings:highlights" => { self.show_settings_overlay = true; self.settings_section = SettingsSection::Highlights; }
@@ -558,6 +607,36 @@ impl CroxApp {
             "settings:account:billing" => { self.show_settings_overlay = true; self.settings_section = SettingsSection::Account; self.settings_account_expanded = true; self.settings_account_sub = AccountSub::Billing; }
             "settings:account:password" => { self.show_settings_overlay = true; self.settings_section = SettingsSection::Account; self.settings_account_expanded = true; self.settings_account_sub = AccountSub::Password; }
             "settings:notifications" => { self.show_settings_overlay = true; self.settings_section = SettingsSection::Notifications; }
+            "re2:map" => {
+                if let Some(g) = self.state.games.iter().find(|g| g.steam_app_id == Some(287290)) {
+                    self.route = Route::Game(g.id.clone());
+                    self.game_tab = GameTab::Map;
+                }
+            }
+            "re2:clips" => {
+                if let Some(g) = self.state.games.iter().find(|g| g.steam_app_id == Some(287290)) {
+                    self.route = Route::Game(g.id.clone());
+                    self.game_tab = GameTab::Clips;
+                }
+            }
+            "re2:suggestions" => {
+                if let Some(g) = self.state.games.iter().find(|g| g.steam_app_id == Some(287290)) {
+                    self.route = Route::Game(g.id.clone());
+                    self.game_tab = GameTab::Tools;
+                }
+            }
+            "re4:map" => {
+                if let Some(g) = self.state.games.iter().find(|g| g.steam_app_id == Some(2050650)) {
+                    self.route = Route::Game(g.id.clone());
+                    self.game_tab = GameTab::Map;
+                }
+            }
+            "lost" => {
+                if let Some(g) = self.state.games.iter().find(|g| g.steam_app_id == Some(3378960)) {
+                    self.route = Route::Game(g.id.clone());
+                }
+            }
+            "library:list" => { self.route = Route::Library; self.library_layout = LibraryLayout::List; }
             _ => {}
         }
     }
@@ -1347,8 +1426,12 @@ impl CroxApp {
         }
 
         if !self.state.settings.hotkeys_enabled || ctx.wants_keyboard_input() {
+            // Escape cierra el overlay/menú superior aunque el foco esté en un campo de texto.
+            self.close_overlays_on_escape(ctx);
             return;
         }
+
+        self.close_overlays_on_escape(ctx);
 
         if ctx.input(|i| i.modifiers.alt && i.key_pressed(egui::Key::O)) {
             self.state.settings.overlay_window_open = !self.state.settings.overlay_window_open;
@@ -1381,6 +1464,60 @@ impl CroxApp {
 
     pub fn config_path_display(&self) -> String {
         state_path().display().to_string()
+    }
+
+    /// Cierra con Escape el overlay, menú o modal abierto de mayor prioridad.
+    pub fn close_overlays_on_escape(&mut self, ctx: &egui::Context) {
+        if !ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+            return;
+        }
+        // El menú de ordenación de la barra lateral es el más ligero.
+        if self.show_sidebar_sort_menu {
+            self.show_sidebar_sort_menu = false;
+            return;
+        }
+        // Popovers de la barra superior.
+        if self.show_help_menu || self.show_remote_pro_card || self.show_notifications_popover || self.show_profile_menu {
+            self.show_help_menu = false;
+            self.show_remote_pro_card = false;
+            self.show_notifications_popover = false;
+            self.show_profile_menu = false;
+            return;
+        }
+        if self.show_search_overlay {
+            self.show_search_overlay = false;
+            self.search_query.clear();
+            self.search_selected = 0;
+            return;
+        }
+        // Modales.
+        if self.store_appid.is_some() {
+            self.store_appid = None;
+            return;
+        }
+        if self.show_add_mod_modal {
+            self.show_add_mod_modal = false;
+            return;
+        }
+        if self.show_add_game_modal {
+            self.show_add_game_modal = false;
+            return;
+        }
+        if self.show_remote_modal {
+            self.show_remote_modal = false;
+            return;
+        }
+        if self.show_settings_overlay {
+            self.show_settings_overlay = false;
+            return;
+        }
+        if self.show_pro_modal {
+            self.show_pro_modal = false;
+            return;
+        }
+        if self.show_lua_console {
+            self.show_lua_console = false;
+        }
     }
 }
 
@@ -1464,15 +1601,18 @@ impl eframe::App for CroxApp {
                     .inner_margin(egui::Margin::same(if is_home || is_game { 0 } else { 20 })),
             )
             .show(ctx, |ui| {
-                egui::ScrollArea::vertical()
+                let mut main_scroll = egui::ScrollArea::vertical()
                     .id_salt("crox_main_scroll")
                     .scroll_bar_visibility(if is_home || is_game {
                         egui::scroll_area::ScrollBarVisibility::AlwaysHidden
                     } else {
                         egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded
                     })
-                    .auto_shrink([false, false])
-                    .show(ui, |ui| {
+                    .auto_shrink([false, false]);
+                if let Some(offset) = std::env::var("CROX_QA_SCROLL").ok().and_then(|v| v.parse::<f32>().ok()) {
+                    main_scroll = main_scroll.vertical_scroll_offset(offset.max(0.0));
+                }
+                main_scroll.show(ui, |ui| {
                     match self.route.clone() {
                         Route::Home => ui::home::render(self, ui),
                         Route::Library => ui::library::render(self, ui),
@@ -1500,11 +1640,12 @@ impl eframe::App for CroxApp {
                 let e = ui::ease_out_cubic(t);
                 let fade_painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Middle, egui::Id::new("crox_route_fade")));
                 let a = ((1.0 - e) * 78.0) as u8;
-                fade_painter.rect_filled(ctx.screen_rect(), 0.0, egui::Color32::from_black_alpha(a));
+                let full_screen = ctx.screen_rect();
+                let content_rect = egui::Rect::from_min_max(egui::pos2(full_screen.left(), full_screen.top() + 59.0), full_screen.max);
+                fade_painter.rect_filled(content_rect, 0.0, egui::Color32::from_black_alpha(a));
                 // Fine accent sweep instead of a hard dark flash between routes.
-                let screen = ctx.screen_rect();
-                let y = screen.top() + screen.height() * e;
-                fade_painter.rect_filled(egui::Rect::from_min_size(egui::pos2(screen.left(), y), egui::vec2(screen.width(), 2.0)), 0.0, egui::Color32::from_rgba_unmultiplied(102, 255, 170, ((1.0 - e) * 170.0) as u8));
+                let y = content_rect.top() + content_rect.height() * e;
+                fade_painter.rect_filled(egui::Rect::from_min_size(egui::pos2(content_rect.left(), y), egui::vec2(content_rect.width(), 2.0)), 0.0, egui::Color32::from_rgba_unmultiplied(102, 255, 170, ((1.0 - e) * 170.0) as u8));
                 ctx.request_repaint();
             }
         }

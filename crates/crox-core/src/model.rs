@@ -281,6 +281,7 @@ fn default_opacity() -> f32 { 0.9 }
 fn d_true() -> bool { true }
 fn d_stable() -> String { "stable".into() }
 fn d_30() -> u32 { 30 }
+fn d_alt_v() -> String { "Alt V".into() }
 fn d_50_u8() -> u8 { 50 }
 fn d_1080p60() -> String { "1080p60".into() }
 fn d_on_close() -> String { "on_close".into() }
@@ -349,6 +350,10 @@ pub struct AppSettings {
     pub auto_clip_audio: bool,
     #[serde(default = "d_30")]
     pub clip_buffer_secs: u32,
+    /// Duración (segundos) que se conservan los momentos destacados instantáneos.
+    /// Independiente de `clip_buffer_secs`, que controla el búfer de grabación.
+    #[serde(default = "d_30")]
+    pub clip_highlight_secs: u32,
     #[serde(default = "d_true")]
     pub session_history_enabled: bool,
     #[serde(default = "d_30")]
@@ -376,6 +381,9 @@ pub struct AppSettings {
     pub overlay_hotkey_alt: bool,
     #[serde(default)]
     pub voice_disabled: bool,
+    /// Atajo de voz editable (por defecto Alt V).
+    #[serde(default = "d_alt_v")]
+    pub voice_hotkey: String,
     #[serde(default = "d_true")]
     pub game_guide_enabled: bool,
     #[serde(default = "d_true")]
@@ -442,6 +450,7 @@ impl Default for AppSettings {
             animations_enabled: true,
             auto_clip_audio: true,
             clip_buffer_secs: 30,
+            clip_highlight_secs: 30,
             session_history_enabled: true,
             session_retention_days: 30,
             reduce_motion: false,
@@ -455,6 +464,7 @@ impl Default for AppSettings {
             new_overlay_enabled: true,
             overlay_hotkey_alt: false,
             voice_disabled: false,
+            voice_hotkey: "Alt V".into(),
             game_guide_enabled: true,
             auto_pin_mods: true,
             mod_sounds: true,
@@ -517,5 +527,23 @@ impl AppState {
 
     pub fn find_game_mut(&mut self, id: &str) -> Option<&mut Game> {
         self.games.iter_mut().find(|g| g.id == id)
+    }
+}
+
+#[cfg(test)]
+mod clip_duration_tests {
+    use super::AppSettings;
+
+    #[test]
+    fn highlight_duration_is_independent_from_buffer() {
+        let defaults: AppSettings = serde_json::from_str("{}").expect("defaults");
+        assert_eq!(defaults.clip_highlight_secs, 30);
+        assert_eq!(defaults.clip_buffer_secs, 30);
+        let edited: AppSettings = serde_json::from_str(r#"{"clip_buffer_secs": 90, "clip_highlight_secs": 15}"#).expect("custom");
+        assert_eq!(edited.clip_buffer_secs, 90);
+        assert_eq!(edited.clip_highlight_secs, 15);
+        let legacy: AppSettings = serde_json::from_str(r#"{"clip_buffer_secs": 45}"#).expect("legacy");
+        assert_eq!(legacy.clip_buffer_secs, 45);
+        assert_eq!(legacy.clip_highlight_secs, 30);
     }
 }

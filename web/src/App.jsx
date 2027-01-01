@@ -104,11 +104,11 @@ function Hero() {
       <div className="grid-overlay" />
       <div className="container hero-grid">
         <div className="hero-copy">
-          <div className="eyebrow fade-up"><span className="pulse-dot" /> v1.14.0 · Windows x64 · 100 % Rust nativo</div>
+          <div className="eyebrow fade-up"><span className="pulse-dot" /> v1.16.1 · Windows x64 · 100 % Rust nativo</div>
           <h1 className="fade-up d1">Tus juegos.<br /><span className="grad-text">Tus mods.</span><br />Sin límites.</h1>
           <p className="hero-lead fade-up d2">Crox es un launcher de mods y biblioteca de juegos escrito en Rust con egui. Diseño fiel a Wand, motor de memoria real y hooks x86 en RE Revelations 2, intérprete Lua 5.4 aislado, 400 controles de 13 juegos, splash original, Maps con galería y explorador, Mejores momentos, Pulse, Crox Pro ampliado y una interfaz que respira de 440 px a 4K. Sin Electron.</p>
           <div className="hero-cta fade-up d3">
-            <a className="btn btn-primary" href="#descargas">Descargar Crox 1.14.0 <span aria-hidden="true">↓</span></a>
+            <a className="btn btn-primary" href="#descargas">Descargar Crox 1.16.1 <span aria-hidden="true">↓</span></a>
             <a className="btn btn-ghost" href="https://github.com/Dreftian/Crox" target="_blank" rel="noreferrer">Ver código en GitHub <span aria-hidden="true">↗</span></a>
           </div>
           <div className="hero-meta fade-up d4"><span>Instalador ~15 MB</span><i /><span>Sin Electron</span><i /><span>Portable disponible</span><i /><span>Open source</span></div>
@@ -116,7 +116,7 @@ function Hero() {
         <div className="hero-art fade-up d2" onMouseMove={onMove} onMouseLeave={() => setTilt({ rx: 0, ry: 0 })}>
           <div className="app-glow" />
           <div className="app-frame" style={{ transform: `perspective(1500px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)` }}>
-            <div className="app-chrome"><span className="dot red" /><span className="dot yellow" /><span className="dot green" /><span className="chrome-title">Crox.exe — Crox 1.14.0</span><span className="chrome-chip">Rust + egui</span></div>
+            <div className="app-chrome"><span className="dot red" /><span className="dot yellow" /><span className="dot green" /><span className="chrome-title">Crox.exe — Crox 1.16.1</span><span className="chrome-chip">Rust + egui</span></div>
             <img src="./media/home.jpg" alt="Inicio de Crox 1.4 con la biblioteca de juegos" className="app-shot" />
           </div>
           <div className="float-card float-search"><div className="fc-head"><span className="fc-icon">⌕</span><span>Buscar</span><span className="fc-hint">↑ ↓ para navegar</span></div><div className="fc-row active"><img src="./media/icons/2050650.jpg" alt="" /><span>Resident Evil 4</span><kbd>↵</kbd></div><div className="fc-row"><img src="./media/icons/3764200.jpg" alt="" /><span>Resident Evil Requiem</span></div><div className="fc-row"><img src="./media/icons/2531310.jpg" alt="" /><span>The Last of Us Part II</span></div></div>
@@ -228,7 +228,7 @@ function Gallery() {
   return (
     <section className="section" id="galeria">
       <div className="container">
-        <Reveal><div className="section-head"><span className="kicker">03 · Galería</span><h2>Así se ve <span className="grad-text">Crox 1.14.0</span> por dentro.</h2><p>Capturas reales de la aplicación de escritorio en ejecución. Haz clic en cualquier imagen para ampliarla.</p></div></Reveal>
+        <Reveal><div className="section-head"><span className="kicker">03 · Galería</span><h2>Así se ve <span className="grad-text">Crox 1.16.1</span> por dentro.</h2><p>Capturas reales de la aplicación de escritorio en ejecución. Haz clic en cualquier imagen para ampliarla.</p></div></Reveal>
         <Reveal><div className="filters" role="tablist" aria-label="Filtrar galería">{cats.map((c) => <button key={c} role="tab" aria-selected={cat === c} className={cat === c ? 'is-active' : ''} onClick={() => setCat(c)}>{c}</button>)}</div></Reveal>
         <div className="gallery-grid">
           {items.map((g, i) => <Reveal key={g.img} delay={(i % 3) * 70}><button className={`shot ${g.cat === 'Responsive' && g.img.includes('480') ? 'shot-tall' : ''}`} onClick={() => setActive(g)}><div className="shot-img"><img src={`./media/${g.img}`} alt={g.title} loading="lazy" /></div><div className="shot-info"><span>{g.cat}</span><strong>{g.title}</strong><p>{g.desc}</p></div></button></Reveal>)}
@@ -261,7 +261,7 @@ function Download() {
     <section className="section download-section" id="descargas">
       <div className="download-glow" />
       <div className="container">
-        <Reveal><div className="download-card card"><div className="dl-copy"><span className="kicker">05 · Descarga</span><h2>Lleva Crox a tu <span className="grad-text">escritorio</span>.</h2><p>Instalador NSIS con acceso directo, protocolo <code>crox://</code> y desinstalador limpio, o archivo portable. Windows 10/11 de 64 bits. No necesita permisos de administrador.</p><div className="hero-cta"><a className="btn btn-primary" href="https://github.com/Dreftian/Crox/releases/download/v1.14.0/Crox-Setup-1.14.0.exe">Descargar instalador 1.14.0 <span>↓</span></a><a className="btn btn-ghost" href="https://github.com/Dreftian/Crox/releases/download/v1.14.0/Crox-1.14.0-portable-win64.zip">ZIP portable <span>↗</span></a></div><p className="dl-note">Los artefactos se publican en GitHub Releases. La app se instala en <code>%LOCALAPPDATA%\Crox</code>; tus datos viven en <code>%APPDATA%\Crox\state.json</code>.</p></div><div className="dl-side"><div className="dl-row"><span>Versión</span><strong>1.14.0</strong></div><div className="dl-row"><span>Plataforma</span><strong>Windows x64</strong></div><div className="dl-row"><span>Runtime</span><strong>Rust + egui</strong></div><div className="dl-row"><span>Instalador</span><strong>~15 MB</strong></div><a className="btn btn-ghost" href="https://github.com/Dreftian/Crox" target="_blank" rel="noreferrer">Repositorio Dreftian/Crox <span>↗</span></a></div></div></Reveal>
+        <Reveal><div className="download-card card"><div className="dl-copy"><span className="kicker">05 · Descarga</span><h2>Lleva Crox 1.16.1 a tu <span className="grad-text">escritorio</span>.</h2><p>Instalador NSIS con acceso directo, protocolo <code>crox://</code> y desinstalador limpio, o archivo portable. Windows 10/11 de 64 bits. No necesita permisos de administrador.</p><div className="hero-cta"><a className="btn btn-primary" href="https://github.com/Dreftian/Crox/releases/download/v1.16.1/Crox-Setup-1.16.1.exe">Descargar instalador 1.16.1 <span>↓</span></a><a className="btn btn-ghost" href="https://github.com/Dreftian/Crox/releases/download/v1.16.1/Crox-1.16.1-portable-win64.zip">ZIP portable <span>↗</span></a></div><p className="dl-note">Los artefactos se publican en GitHub Releases. La app se instala en <code>%LOCALAPPDATA%\Crox</code>; tus datos viven en <code>%APPDATA%\Crox\state.json</code>.</p></div><div className="dl-side"><div className="dl-row"><span>Versión</span><strong>1.16.1</strong></div><div className="dl-row"><span>Plataforma</span><strong>Windows x64</strong></div><div className="dl-row"><span>Runtime</span><strong>Rust + egui</strong></div><div className="dl-row"><span>Instalador</span><strong>~15 MB</strong></div><a className="btn btn-ghost" href="https://github.com/Dreftian/Crox" target="_blank" rel="noreferrer">Repositorio Dreftian/Crox <span>↗</span></a></div></div></Reveal>
       </div>
     </section>
   );
@@ -274,7 +274,7 @@ function Footer() {
         <div><Logo /><p>Crox es un proyecto independiente escrito en Rust. No está afiliado a Wand, WeMod ni a los editores de los juegos mostrados.</p></div>
         <div className="foot-links"><a href="https://github.com/Dreftian/Crox">GitHub</a><a href="https://github.com/Dreftian/Crox/blob/main/LICENSE">Licencia MIT</a><a href="https://github.com/Dreftian/Crox/blob/main/docs/ARCHITECTURE.md">Arquitectura</a><a href="https://github.com/Dreftian/Crox/blob/main/docs/DATA_PROVENANCE.md">Procedencia de datos</a></div>
       </div>
-      <div className="container footer-bottom"><span>© 2026 Dreftian · Crox 1.14.0</span><span>Arte de juegos © sus respectivos editores · Fuentes Inter (OFL)</span></div>
+      <div className="container footer-bottom"><span>© 2026 Dreftian · Crox 1.16.1</span><span>Arte de juegos © sus respectivos editores · Fuentes Inter (OFL)</span></div>
     </footer>
   );
 }

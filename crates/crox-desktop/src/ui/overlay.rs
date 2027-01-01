@@ -33,13 +33,13 @@ pub fn render(app: &mut CroxApp, ui: &mut egui::Ui) {
             ui.add_space(8.0);
             ui.label(tr(lang, "Estilo:", "Style:"));
             ui.horizontal(|ui| {
-                for (st, lbl) in [(FocusDotStyle::Dot, tr(lang, "Punto", "Dot")), (FocusDotStyle::Crosshair, tr(lang, "Mira", "Crosshair")), (FocusDotStyle::Grid, tr(lang, "Rejilla", "Grid"))] {
+                for (st, lbl) in [(FocusDotStyle::Dot, tr(lang, "Punto", "Dot")), (FocusDotStyle::Crosshair, tr(lang, "Punto de mira", "Crosshair")), (FocusDotStyle::Grid, tr(lang, "Cuadrícula", "Grid"))] {
                     if ui.selectable_label(app.state.settings.focus_dot_style == st, lbl).clicked() { app.state.settings.focus_dot_style = st; changed = true; }
                 }
             });
             ui.label(tr(lang, "Color:", "Color:"));
             ui.horizontal(|ui| {
-                for (c, lbl) in [(FocusDotColor::Lime, "Ultrabeam"), (FocusDotColor::White, tr(lang, "Blanco", "White")), (FocusDotColor::Yellow, tr(lang, "Amarillo", "Yellow")), (FocusDotColor::Cyan, "Cyan")] {
+                for (c, lbl) in [(FocusDotColor::Lime, tr(lang, "Verde claro", "Light green")), (FocusDotColor::White, tr(lang, "Blanco", "White")), (FocusDotColor::Yellow, tr(lang, "Amarillo", "Yellow")), (FocusDotColor::Cyan, tr(lang, "Cian", "Cyan"))] {
                     if ui.selectable_label(app.state.settings.focus_dot_color == c, lbl).clicked() { app.state.settings.focus_dot_color = c; changed = true; }
                 }
             });

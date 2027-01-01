@@ -12,7 +12,7 @@ pub fn render(app: &mut CroxApp, ui: &mut egui::Ui) {
     section_title(
         ui,
         &p,
-        tr(lang, "Backend local y arquitectura: Wand 12.82.0 vs Crox 1.15.0", "Local backend & architecture: Wand 12.82.0 vs Crox 1.15.0"),
+        tr(lang, "Backend local y arquitectura: Wand 12.82.0 vs Crox 1.16.1", "Local backend & architecture: Wand 12.82.0 vs Crox 1.16.1"),
         Some(tr(lang, "Evidencia verificada con REA 7.1.0 + daemon local `crox_desktop` en vivo (solo 127.0.0.1).", "Evidence verified with REA 7.1.0 + live local `crox_desktop` daemon (127.0.0.1 only).")),
     );
 
@@ -41,7 +41,7 @@ pub fn render(app: &mut CroxApp, ui: &mut egui::Ui) {
         egui::Grid::new("arch_cmp").striped(true).num_columns(3).spacing([24.0, 8.0]).show(ui, |ui| {
             ui.label(RichText::new(tr(lang, "Subsistema", "Subsystem")).strong().color(col(p.text_muted)));
             ui.label(RichText::new("Wand 12.82.0 (Electron)").strong().color(col(p.warning)));
-            ui.label(RichText::new("Crox 1.15.0 (Rust)").strong().color(col(p.accent)));
+            ui.label(RichText::new("Crox 1.16.1 (Rust)").strong().color(col(p.accent)));
             ui.end_row();
             for (k, w, r) in [
                 ("Host-server local", "wand_desktop + service-ports.json", "crox_desktop (127.0.0.1:0) + service-ports.json"),

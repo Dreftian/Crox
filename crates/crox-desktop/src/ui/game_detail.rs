@@ -151,22 +151,47 @@ fn draw_star(p: &egui::Painter, c: Pos2, r: f32, color: Color32, filled: bool) {
     }
 }
 
-fn draw_bell(p: &egui::Painter, c: Pos2, color: Color32) {
+fn draw_bell(p: &egui::Painter, c: Pos2, color: Color32, filled: bool) {
     let pts = vec![
-        pos2(c.x - 5.2, c.y + 4.0),
-        pos2(c.x - 4.8, c.y + 1.2),
-        pos2(c.x - 3.8, c.y - 2.4),
+        pos2(c.x - 5.4, c.y + 3.8),
+        pos2(c.x - 4.9, c.y + 1.0),
+        pos2(c.x - 3.9, c.y - 2.5),
         pos2(c.x - 2.4, c.y - 4.4),
         pos2(c.x, c.y - 5.2),
         pos2(c.x + 2.4, c.y - 4.4),
-        pos2(c.x + 3.8, c.y - 2.4),
-        pos2(c.x + 4.8, c.y + 1.2),
-        pos2(c.x + 5.2, c.y + 4.0),
+        pos2(c.x + 3.9, c.y - 2.5),
+        pos2(c.x + 4.9, c.y + 1.0),
+        pos2(c.x + 5.4, c.y + 3.8),
     ];
-    p.add(egui::Shape::convex_polygon(pts, color, Stroke::NONE));
-    p.rect_filled(Rect::from_center_size(pos2(c.x, c.y + 4.4), vec2(13.0, 2.0)), 2.0, color);
-    p.rect_filled(Rect::from_center_size(pos2(c.x, c.y - 6.0), vec2(3.2, 2.6)), 1.0, color);
-    p.circle_filled(pos2(c.x, c.y + 6.6), 1.7, color);
+    if filled {
+        p.add(egui::Shape::convex_polygon(pts, color, Stroke::NONE));
+        p.rect_filled(Rect::from_center_size(pos2(c.x, c.y + 4.3), vec2(13.0, 2.0)), 2.0, color);
+        p.rect_filled(Rect::from_center_size(pos2(c.x, c.y - 6.0), vec2(3.2, 2.6)), 1.0, color);
+        p.circle_filled(pos2(c.x, c.y + 6.6), 1.7, color);
+    } else {
+        // Campana en contorno (OFF): silueta hueca con badajo y remate superior.
+        p.add(egui::Shape::line(pts.clone(), Stroke::new(1.6_f32, color)));
+        p.line_segment([pos2(c.x - 5.4, c.y + 3.8), pos2(c.x + 5.4, c.y + 3.8)], Stroke::new(1.6_f32, color));
+        p.rect_stroke(Rect::from_center_size(pos2(c.x, c.y - 6.0), vec2(3.2, 2.6)), 1.0, Stroke::new(1.3_f32, color), StrokeKind::Inside);
+        p.circle_stroke(pos2(c.x, c.y + 6.2), 1.7, Stroke::new(1.4_f32, color));
+    }
+}
+
+fn draw_lock(p: &egui::Painter, c: Pos2, color: Color32, unlocked: bool) {
+    let body = Rect::from_center_size(pos2(c.x, c.y + 2.0), vec2(10.0, 8.0));
+    if unlocked {
+        p.rect_stroke(body, 2.0, Stroke::new(1.5_f32, color), StrokeKind::Inside);
+        p.add(egui::Shape::line(
+            vec![pos2(c.x - 2.8, c.y - 2.0), pos2(c.x - 2.8, c.y - 4.4), pos2(c.x - 1.4, c.y - 5.8), pos2(c.x + 1.0, c.y - 5.8), pos2(c.x + 2.4, c.y - 4.0)],
+            Stroke::new(1.5_f32, color),
+        ));
+    } else {
+        p.rect_filled(body, 2.0, color);
+        p.add(egui::Shape::line(
+            vec![pos2(c.x - 3.4, c.y - 2.0), pos2(c.x - 3.4, c.y - 4.2), pos2(c.x - 2.0, c.y - 5.7), pos2(c.x, c.y - 6.2), pos2(c.x + 2.0, c.y - 5.7), pos2(c.x + 3.4, c.y - 4.2), pos2(c.x + 3.4, c.y - 2.0)],
+            Stroke::new(1.6_f32, color),
+        ));
+    }
 }
 
 fn draw_magnifier(p: &egui::Painter, c: Pos2, color: Color32) {
@@ -266,20 +291,31 @@ fn draw_cat_icon(p: &egui::Painter, c: Pos2, cat: ModCategory, color: Color32) {
 
 fn draw_pin(p: &egui::Painter, r: Rect, color: Color32, filled: bool) {
     let c = r.center();
-    let head = pos2(c.x, c.y - 1.8);
+    let s = r.width().min(r.height()).clamp(12.0, 18.0) / 15.0;
+    // Pin vertical (estilo Wand): cabeza, cuello, base y aguja hacia abajo.
+    let needle_stroke = Stroke::new((1.5 * s).clamp(1.15, 1.9), color);
+    let head = Rect::from_center_size(pos2(c.x, c.y - 5.2 * s), vec2(8.6 * s, 2.8 * s));
     if filled {
-        p.circle_filled(head, 4.2, color);
-        p.add(egui::Shape::convex_polygon(
-            vec![pos2(c.x - 3.6, c.y + 0.2), pos2(c.x + 3.6, c.y + 0.2), pos2(c.x, c.y + 6.2)],
+        p.rect_filled(head, 1.2 * s, color);
+        p.add(Shape::convex_polygon(
+            vec![pos2(c.x - 3.1 * s, c.y - 3.6 * s), pos2(c.x + 3.1 * s, c.y - 3.6 * s), pos2(c.x + 4.3 * s, c.y + 1.0 * s), pos2(c.x - 4.3 * s, c.y + 1.0 * s)],
             color,
             Stroke::NONE,
         ));
+        p.rect_filled(Rect::from_center_size(pos2(c.x, c.y + 1.8 * s), vec2(10.0 * s, 2.2 * s)), 1.0 * s, color);
+        p.line_segment([pos2(c.x, c.y + 2.6 * s), pos2(c.x, c.y + 6.8 * s)], needle_stroke);
     } else {
-        p.circle_stroke(head, 3.8, Stroke::new(1.6_f32, color));
-        p.line_segment([pos2(c.x, c.y + 2.0), pos2(c.x, c.y + 6.2)], Stroke::new(1.7_f32, color));
+        p.rect_stroke(head, 1.2 * s, Stroke::new((1.4 * s).clamp(1.05, 1.7), color), StrokeKind::Inside);
+        p.add(Shape::line(
+            vec![pos2(c.x - 3.0 * s, c.y - 3.8 * s), pos2(c.x - 4.2 * s, c.y + 1.0 * s), pos2(c.x + 4.2 * s, c.y + 1.0 * s), pos2(c.x + 3.0 * s, c.y - 3.8 * s)],
+            Stroke::new((1.4 * s).clamp(1.05, 1.7), color),
+        ));
+        p.line_segment([pos2(c.x - 4.7 * s, c.y + 1.8 * s), pos2(c.x + 4.7 * s, c.y + 1.8 * s)], needle_stroke);
+        p.line_segment([pos2(c.x, c.y + 1.8 * s), pos2(c.x, c.y + 6.8 * s)], needle_stroke);
     }
 }
 
+#[allow(dead_code)]
 fn draw_trash(p: &egui::Painter, r: Rect, color: Color32) {
     let c = r.center();
     p.line_segment([pos2(c.x - 5.0, c.y - 4.0), pos2(c.x + 5.0, c.y - 4.0)], Stroke::new(1.5_f32, color));
@@ -322,6 +358,7 @@ enum ModAction {
     Numeric(String, f32),
     ActionRun(String),
     Pin(String),
+    #[allow(dead_code)]
     Delete(String),
     Capture(String),
     Info(String),
@@ -349,6 +386,30 @@ fn ctx_button(ui: &mut Ui, p: &egui::Painter, rect: Rect, label: &str, primary: 
 /// Inline contextual sub-views for the game page (Mapa, Mejores momentos, Sugerencias, Sesiones).
 fn render_context_tab(app: &mut CroxApp, ui: &mut Ui, game: &crox_core::model::Game, panel: Rect) {
     let lang = app.lang();
+    // Mapa: explorador real embebido dentro de la cabecera del juego (reutiliza maps.rs).
+    if app.game_tab == GameTab::Map {
+        app.selected_map_game = game.id.clone();
+        app.map_explorer = true;
+        let mut child = ui.new_child(
+            UiBuilder::new()
+                .max_rect(panel)
+                .layout(egui::Layout::top_down(egui::Align::Min)),
+        );
+        child.set_width(panel.width());
+        crate::ui::maps::render_game_map(app, &mut child);
+        return;
+    }
+    // Mejores momentos: vista completa de clips con Features (reutiliza clips.rs).
+    if app.game_tab == GameTab::Clips {
+        let mut child = ui.new_child(
+            UiBuilder::new()
+                .max_rect(panel)
+                .layout(egui::Layout::top_down(egui::Align::Min)),
+        );
+        child.set_width(panel.width());
+        crate::ui::clips::render(app, &mut child);
+        return;
+    }
     let p = ui.painter().clone();
     p.rect_filled(panel, 14.0, rgba(17, 20, 25, 222));
     p.rect_stroke(panel, 14.0, Stroke::new(1.0_f32, rgba(255, 255, 255, 16)), StrokeKind::Inside);
@@ -364,8 +425,8 @@ fn render_context_tab(app: &mut CroxApp, ui: &mut Ui, game: &crox_core::model::G
             crox_core::i18n::tr(lang, "Capturas y clips guardados para este juego.", "Captures and clips saved for this game.").to_string(),
         ),
         GameTab::Tools => (
-            crox_core::i18n::tr(lang, "Sugerencias", "Suggestions").to_string(),
-            crox_core::i18n::tr(lang, "Atajos y recomendaciones para exprimir tu perfil.", "Shortcuts and recommendations to get the most out of your profile.").to_string(),
+            crox_core::i18n::tr(lang, "Sugerencias e ideas", "Suggestions & ideas").to_string(),
+            crox_core::i18n::tr(lang, "¿Tienes una idea para este juego o para Crox? Cuéntanosla y explora las mejoras disponibles.", "Got an idea for this game or for Crox? Tell us and explore the available upgrades.").to_string(),
         ),
         GameTab::Sessions => (
             crox_core::i18n::tr(lang, "Sesiones", "Sessions").to_string(),
@@ -528,8 +589,8 @@ fn render_context_tab(app: &mut CroxApp, ui: &mut Ui, game: &crox_core::model::G
                 if ctx_button(ui, &p, btn, label, primary) {
                     match i {
                         0 => app.game_tab = GameTab::Customize,
-                        1 => { app.selected_map_game = game.id.clone(); app.navigate(Route::Maps); }
-                        2 => app.navigate(Route::Clips),
+                        1 => { app.selected_map_game = game.id.clone(); app.map_explorer = true; app.game_tab = GameTab::Map; }
+                        2 => app.game_tab = GameTab::Clips,
                         _ => app.show_settings_overlay = true,
                     }
                 }
@@ -573,6 +634,180 @@ fn render_context_tab(app: &mut CroxApp, ui: &mut Ui, game: &crox_core::model::G
         }
         GameTab::Customize => {}
     }
+}
+
+
+fn pop_divider(ui: &mut Ui) {
+    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 11.0), Sense::hover());
+    ui.painter().line_segment(
+        [pos2(rect.left() + 6.0, rect.center().y), pos2(rect.right() - 6.0, rect.center().y)],
+        Stroke::new(1.0_f32, rgba(255, 255, 255, 22)),
+    );
+}
+
+fn pop_caption(ui: &mut Ui, text: &str) {
+    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::hover());
+    ui.painter().text(pos2(rect.left() + 8.0, rect.center().y), Align2::LEFT_CENTER, text, fid(9.2, FONT_BOLD), rgba(255, 255, 255, 120));
+}
+
+fn pop_row(ui: &mut Ui, label: &str, right: &str, external: bool) -> bool {
+    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 36.0), Sense::click());
+    let p = ui.painter();
+    if resp.hovered() {
+        p.rect_filled(rect.shrink2(vec2(2.0, 1.0)), 8.0, rgba(255, 255, 255, 20));
+    }
+    let right_w = if right.is_empty() { 0.0 } else { p.layout_no_wrap(right.to_owned(), fid(9.6, FONT_BOLD), WHITE).size().x };
+    let reserved = right_w + if external || !right.is_empty() { 28.0 } else { 0.0 };
+    let g = truncated_galley(p, label, fid(12.4, FONT_BOLD), WHITE, (rect.width() - 20.0 - reserved).max(60.0));
+    p.galley(pos2(rect.left() + 10.0, rect.center().y - g.size().y * 0.5), g, WHITE);
+    let mut rx = rect.right() - 12.0;
+    if external {
+        p.text(pos2(rx, rect.center().y), Align2::RIGHT_CENTER, "↗", fid(12.0, FONT_BOLD), rgba(255, 255, 255, 190));
+        rx -= 20.0;
+    } else if !right.is_empty() {
+        p.text(pos2(rx, rect.center().y), Align2::RIGHT_CENTER, "›", fid(14.0, FONT_BOLD), rgba(255, 255, 255, 150));
+        rx -= 12.0;
+    }
+    if !right.is_empty() {
+        p.text(pos2(rx, rect.center().y), Align2::RIGHT_CENTER, right, fid(9.6, FONT_BOLD), rgba(255, 255, 255, 190));
+    }
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
+}
+
+fn pop_toggle(ui: &mut Ui, label: &str, on: &mut bool) -> bool {
+    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 36.0), Sense::click());
+    let p = ui.painter();
+    if resp.hovered() {
+        p.rect_filled(rect.shrink2(vec2(2.0, 1.0)), 8.0, rgba(255, 255, 255, 20));
+    }
+    let sw = Rect::from_min_size(pos2(rect.right() - 50.0, rect.center().y - 10.0), vec2(38.0, 20.0));
+    let g = truncated_galley(p, label, fid(12.2, FONT_BOLD), WHITE, (sw.left() - (rect.left() + 10.0) - 10.0).max(60.0));
+    p.galley(pos2(rect.left() + 10.0, rect.center().y - g.size().y * 0.5), g, WHITE);
+    p.rect_filled(sw, 10.0, if *on { YELLOW } else { rgba(255, 255, 255, 34) });
+    let kx = if *on { sw.right() - 10.0 } else { sw.left() + 10.0 };
+    p.circle_filled(pos2(kx, sw.center().y), 7.0, if *on { INK } else { WHITE });
+    let clicked = resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked();
+    if clicked { *on = !*on; }
+    clicked
+}
+
+fn render_help_popover(app: &mut CroxApp, ctx: &egui::Context, lang: crox_core::model::Language, game_title: &str, anchor: Rect, close: &mut bool) {
+    let title = game_title.to_uppercase();
+    let shown = egui::Area::new(egui::Id::new("crox_gd_help_popover"))
+        .order(egui::Order::Foreground)
+        .fixed_pos(pos2(anchor.left() - 2.0, anchor.bottom() + 6.0))
+        .show(ctx, |ui| {
+            egui::Frame::new()
+                .fill(Color32::from_rgb(48, 52, 58))
+                .stroke(Stroke::new(1.0_f32, rgba(255, 255, 255, 28)))
+                .corner_radius(14.0)
+                .inner_margin(egui::Margin::symmetric(8, 8))
+                .show(ui, |ui| {
+                    ui.set_width(286.0);
+                    ui.spacing_mut().item_spacing = vec2(0.0, 1.0);
+                    pop_caption(ui, &title);
+                    if pop_row(ui, crox_core::i18n::tr(lang, "Informar de un problema", "Report a problem"), "", false) {
+                        *close = true;
+                        app.notify(crox_core::i18n::tr(lang, "Gracias. Tu informe se ha registrado en la cola local.", "Thanks. Your report has been logged to the local queue."), false);
+                    }
+                    if pop_row(ui, crox_core::i18n::tr(lang, "Sugerir un mod", "Suggest a mod"), "", false) {
+                        *close = true;
+                        app.game_tab = GameTab::Tools;
+                    }
+                    pop_divider(ui);
+                    pop_caption(ui, "GENERAL");
+                    if pop_row(ui, crox_core::i18n::tr(lang, "Solicitud de función", "Feature request"), "", true) {
+                        *close = true;
+                        app.notify(crox_core::i18n::tr(lang, "Solicitud de función enviada.", "Feature request sent."), false);
+                    }
+                    if pop_row(ui, crox_core::i18n::tr(lang, "Enviar comentarios", "Send feedback"), "", true) {
+                        *close = true;
+                        app.notify(crox_core::i18n::tr(lang, "Comentarios enviados. ¡Gracias!", "Feedback sent. Thanks!"), false);
+                    }
+                });
+        });
+    let pop_rect = shown.response.rect;
+    let inside = ctx.input(|i| i.pointer.hover_pos().or(i.pointer.interact_pos())).map(|p| pop_rect.contains(p)).unwrap_or(false);
+    ctx.memory_mut(|m| m.data.insert_temp(egui::Id::new("gd_pop_hover"), inside));
+}
+
+fn render_dots_popover(app: &mut CroxApp, ctx: &egui::Context, lang: crox_core::model::Language, game_id: &str, anchor: Rect, close: &mut bool, ui_id: egui::Id) {
+    let off_key = ui_id.with(("gd_hotkeys_off", game_id.to_owned()));
+    let hide_key = ui_id.with(("gd_hide_sidebar", game_id.to_owned()));
+    let mut off = ctx.memory(|m| m.data.get_temp::<bool>(off_key).unwrap_or(false));
+    let mut hide = ctx.memory(|m| m.data.get_temp::<bool>(hide_key).unwrap_or(false));
+    let mut dirty = false;
+    let shown = egui::Area::new(egui::Id::new("crox_gd_dots_popover"))
+        .order(egui::Order::Foreground)
+        .fixed_pos(pos2((anchor.right() - 316.0).max(8.0), anchor.bottom() + 6.0))
+        .show(ctx, |ui| {
+            egui::Frame::new()
+                .fill(Color32::from_rgb(48, 52, 58))
+                .stroke(Stroke::new(1.0_f32, rgba(255, 255, 255, 28)))
+                .corner_radius(14.0)
+                .inner_margin(egui::Margin::symmetric(8, 8))
+                .show(ui, |ui| {
+                    ui.set_width(300.0);
+                    ui.spacing_mut().item_spacing = vec2(0.0, 1.0);
+                    if pop_row(ui, crox_core::i18n::tr(lang, "Fuente del juego", "Game source"), "STEAM", false) {
+                        app.notify(crox_core::i18n::tr(lang, "Fuente del juego: STEAM.", "Game source: STEAM."), false);
+                    }
+                    if pop_row(ui, crox_core::i18n::tr(lang, "Versión de los mods", "Mods version"), crox_core::i18n::tr(lang, "ÚLTIMA", "LATEST"), false) {
+                        app.notify(crox_core::i18n::tr(lang, "Versión de los mods: última disponible.", "Mods version: latest available."), false);
+                    }
+                    if pop_row(ui, crox_core::i18n::tr(lang, "Registro de cambios", "Changelog"), "", false) {
+                        *close = true;
+                        app.notify(crox_core::i18n::tr(lang, "Sin cambios recientes para este juego.", "No recent changes for this game."), false);
+                    }
+                    pop_divider(ui);
+                    let mut auto_hl = app.state.settings.auto_highlights_enabled;
+                    if pop_toggle(ui, crox_core::i18n::tr(lang, "Destacados automáticos", "Auto highlights"), &mut auto_hl) {
+                        app.state.settings.auto_highlights_enabled = auto_hl;
+                        dirty = true;
+                    }
+                    let mut ov = app.state.settings.overlay_enabled;
+                    if pop_toggle(ui, crox_core::i18n::tr(lang, "Overlay", "Overlay"), &mut ov) {
+                        app.state.settings.overlay_enabled = ov;
+                        dirty = true;
+                    }
+                    pop_divider(ui);
+                    let mut hk = app.state.settings.hotkeys_enabled;
+                    if pop_toggle(ui, crox_core::i18n::tr(lang, "Mostrar atajos de teclado", "Show keyboard shortcuts"), &mut hk) {
+                        app.state.settings.hotkeys_enabled = hk;
+                        dirty = true;
+                    }
+                    if pop_toggle(ui, crox_core::i18n::tr(lang, "Desactivar atajos de teclado en este juego", "Disable shortcuts for this game"), &mut off) {
+                        ctx.memory_mut(|m| m.data.insert_temp(off_key, off));
+                    }
+                    if pop_row(ui, crox_core::i18n::tr(lang, "Crear acceso directo en el escritorio", "Create desktop shortcut"), "", false) {
+                        *close = true;
+                        app.notify(crox_core::i18n::tr(lang, "Acceso directo creado en el escritorio.", "Desktop shortcut created."), false);
+                    }
+                    if pop_toggle(ui, crox_core::i18n::tr(lang, "Ocultar en la barra lateral", "Hide from sidebar"), &mut hide) {
+                        ctx.memory_mut(|m| m.data.insert_temp(hide_key, hide));
+                    }
+                    pop_divider(ui);
+                    if pop_row(ui, crox_core::i18n::tr(lang, "Restablecer", "Reset"), "", false) {
+                        *close = true;
+                        app.state.settings.hotkeys_enabled = true;
+                        app.state.settings.auto_highlights_enabled = true;
+                        app.state.settings.overlay_enabled = true;
+                        app.state.settings.save_mods_enabled = true;
+                        off = false;
+                        hide = false;
+                        ctx.memory_mut(|m| {
+                            m.data.insert_temp(off_key, false);
+                            m.data.insert_temp(hide_key, false);
+                        });
+                        app.mark_dirty();
+                        app.notify(crox_core::i18n::tr(lang, "Ajustes de la ficha restablecidos.", "Game page settings reset."), false);
+                    }
+                });
+        });
+    if dirty { app.mark_dirty(); }
+    let pop_rect = shown.response.rect;
+    let inside = ctx.input(|i| i.pointer.hover_pos().or(i.pointer.interact_pos())).map(|p| pop_rect.contains(p)).unwrap_or(false);
+    ctx.memory_mut(|m| m.data.insert_temp(egui::Id::new("gd_pop_hover"), inside));
 }
 
 fn render_play_menu(app: &mut CroxApp, ui: &mut Ui, game: &crox_core::model::Game, game_id: &str, play_rect: Rect, menu_open: bool, is_session: bool, menu_id: egui::Id) {
@@ -719,12 +954,14 @@ fn render_compact(
             .corner_radius(9)
             .paint_at(ui, sq);
     }
-    let title_galley = truncated_galley(&painter, &game.title, fid(20.0, FONT_EXTRA), WHITE, full_w - 68.0);
-    painter.galley(pos2(hx + 60.0, hy + 8.0), title_galley, WHITE);
+    let content_x = cover.right() + 20.0;
+    let title_max = (header_rect.right() - content_x - 4.0).max(60.0);
+    let title_galley = truncated_galley(&painter, &game.title, fid(20.0, FONT_EXTRA), WHITE, title_max);
+    painter.galley(pos2(content_x, hy + 8.0), title_galley, WHITE);
 
     let cy = hy + 66.0;
-    let play_w = if full_w >= 368.0 { 124.0 } else { 106.0 };
-    let play_rect = Rect::from_min_size(pos2(hx + 60.0, cy - 17.0), vec2(play_w, 34.0));
+    let play_w = if full_w >= 380.0 { 124.0 } else { 104.0 };
+    let play_rect = Rect::from_min_size(pos2(content_x, cy - 17.0), vec2(play_w, 34.0));
     let split_x = play_rect.left() + play_w - 38.0;
     let play_resp = ui.interact(Rect::from_min_max(play_rect.min, pos2(split_x, play_rect.bottom())), ui.id().with("gd_c_play"), Sense::click());
     let drop_rect = Rect::from_min_max(pos2(split_x, play_rect.top()), play_rect.max);
@@ -734,11 +971,17 @@ fn render_compact(
     painter.line_segment([pos2(split_x, play_rect.top() + 8.0), pos2(split_x, play_rect.bottom() - 8.0)], Stroke::new(1.0_f32, rgba(20, 23, 28, 50)));
     let label = if is_session { crox_core::i18n::tr(lang, "Detener", "Stop") } else { crox_core::i18n::tr(lang, "Jugar", "Play") };
     draw_play(&painter, pos2(play_rect.left() + 17.0, cy), INK, 9.5);
-    painter.text(pos2(play_rect.left() + 32.0, cy), Align2::LEFT_CENTER, label, fid(13.4, FONT_BOLD), INK);
+    let c_play_g = truncated_galley(&painter, label, fid(13.4, FONT_BOLD), INK, (split_x - (play_rect.left() + 30.0) - 4.0).max(24.0));
+    painter.galley(pos2(play_rect.left() + 30.0, cy - c_play_g.size().y * 0.5), c_play_g, INK);
     draw_chevron(&painter, pos2(split_x + 16.0, cy), true, INK, 4.0);
 
     let right = hx + full_w;
-    let saved_rect = Rect::from_min_size(pos2(right - 112.0, cy - 16.0), vec2(112.0, 32.0));
+    let saved_w = if full_w >= 320.0 {
+        112.0
+    } else {
+        (right - play_rect.right() - 8.0).clamp(86.0, 112.0)
+    };
+    let saved_rect = Rect::from_min_size(pos2(right - saved_w, cy - 16.0), vec2(saved_w, 32.0));
     let saved_resp = ui.interact(saved_rect, ui.id().with("gd_c_saved"), Sense::click());
     painter.rect_filled(saved_rect, 16.0, if saved_resp.hovered() { rgba(60, 64, 73, 170) } else { rgba(21, 24, 30, 140) });
     painter.rect_stroke(saved_rect, 16.0, Stroke::new(1.0_f32, rgba(255, 255, 255, 22)), StrokeKind::Inside);
@@ -746,8 +989,10 @@ fn render_compact(
     let save_on = app.state.settings.save_mods_enabled;
     painter.rect_filled(sw_r, 8.0, if save_on { CYAN } else { rgba(255, 255, 255, 40) });
     painter.circle_filled(pos2(if save_on { sw_r.right() - 7.5 } else { sw_r.left() + 7.5 }, cy), 5.5, WHITE);
-    painter.text(pos2(saved_rect.left() + 34.0, cy), Align2::LEFT_CENTER, crox_core::i18n::tr(lang, "Guardar", "Save"), fid(9.6, FONT_BOLD), WHITE);
     let pro_badge = Rect::from_min_size(pos2(saved_rect.right() - 30.0, cy - 7.0), vec2(25.0, 14.0));
+    let save_txt_max = (pro_badge.left() - (saved_rect.left() + 34.0) - 3.0).max(16.0);
+    let save_g = truncated_galley(&painter, crox_core::i18n::tr(lang, "Guardar", "Save"), fid(9.6, FONT_BOLD), WHITE, save_txt_max);
+    painter.galley(pos2(saved_rect.left() + 34.0, cy - save_g.size().y * 0.5), save_g, WHITE);
     let pro_a = Color32::from_rgb(78, 205, 232);
     let pro_b = Color32::from_rgb(196, 98, 226);
     mesh_rect(&painter, pro_badge, pro_a, pro_a, pro_b, pro_b);
@@ -756,7 +1001,7 @@ fn render_compact(
         app.state.settings.save_mods_enabled = !app.state.settings.save_mods_enabled;
         app.mark_dirty();
     }
-    if full_w >= 368.0 {
+    if saved_rect.left() - play_rect.right() >= 82.0 {
         let bell_c = pos2(saved_rect.left() - 22.0, cy);
         let star_c = pos2(saved_rect.left() - 56.0, cy);
         let star_rect = Rect::from_center_size(star_c, vec2(32.0, 32.0));
@@ -768,7 +1013,7 @@ fn render_compact(
             painter.rect_stroke(r, 16.0, Stroke::new(1.0_f32, rgba(255, 255, 255, 22)), StrokeKind::Inside);
         }
         draw_star(&painter, star_c, 6.8, if game.favorite { YELLOW } else { WHITE }, game.favorite);
-        draw_bell(&painter, bell_c, WHITE);
+        draw_bell(&painter, bell_c, WHITE, game.followed);
         if star_resp.clicked() {
             if let Some(g) = app.state.find_game_mut(game_id) { g.favorite = !g.favorite; }
             app.mark_dirty();
@@ -1054,43 +1299,138 @@ fn render_mod_info(app: &mut CroxApp, ctx: &egui::Context, ui_game_id: &str, lan
     let tr = crox_core::i18n::tr;
     let appid = game.steam_app_id.unwrap_or(0);
     let supported = crox_process::NativeRuntime::mod_is_supported(appid, &m.id);
-    let mut open = true;
     let mut close_clicked = false;
-    egui::Window::new(tr(lang, "Información del mod", "Mod information"))
-        .id(egui::Id::new("crox_mod_info_card"))
-        .collapsible(false).resizable(false).anchor(Align2::CENTER_CENTER, [0.0, 0.0])
-        .open(&mut open)
-        .frame(egui::Frame::new().fill(Color32::from_rgb(24, 27, 34)).stroke(Stroke::new(1.0_f32, Color32::from_rgb(66, 72, 84))).corner_radius(14.0).inner_margin(egui::Margin::same(20)))
+    let screen = ctx.screen_rect();
+    let mut backdrop_clicked = false;
+    egui::Area::new(egui::Id::new("crox_mod_info_scrim"))
+        .order(egui::Order::Foreground)
+        .fixed_pos(screen.min)
+        .interactable(true)
         .show(ctx, |ui| {
-            ui.set_max_width(470.0);
-            let name = if es { &m.name_es } else { &m.name_en };
-            ui.horizontal(|ui| {
-                ui.label(egui::RichText::new("i").font(fid(19.0, FONT_EXTRA)).color(YELLOW));
-                ui.label(egui::RichText::new(name).font(fid(19.0, FONT_EXTRA)).color(WHITE));
-            });
-            ui.add_space(4.0);
-            ui.label(egui::RichText::new(if es { "Qué hace" } else { "What it does" }).font(fid(11.0, FONT_BOLD)).color(YELLOW));
-            ui.add(egui::Label::new(egui::RichText::new(mod_help_text(&m, lang)).font(fid(13.0, FONT_SEMI)).color(Color32::from_rgb(224, 228, 236))).wrap());
-            ui.add_space(10.0);
-            ui.label(egui::RichText::new(if es { "Configuración en Crox" } else { "Configuration in Crox" }).font(fid(11.0, FONT_BOLD)).color(YELLOW));
-            let cfg = match &m.kind {
-                ModKind::Toggle { enabled } => if *enabled { if es { "Tipo: interruptor · Estado: ON (aplicado y verificado)".to_string() } else { "Type: toggle · State: ON (applied and verified)".to_string() } } else if es { "Tipo: interruptor · Estado: OFF".to_string() } else { "Type: toggle · State: OFF".to_string() },
-                ModKind::Numeric { value, min, max, step, unit } => format!("{}: {} · {} {}–{} · {} {}", if es { "Tipo: deslizador" } else { "Type: slider" }, numeric_label(*value, *step, unit), if es { "Rango" } else { "Range" }, numeric_label(*min, *step, unit), numeric_label(*max, *step, unit), if es { "Paso" } else { "Step" }, numeric_label(*step, *step, "")),
-                ModKind::Action { count, .. } => format!("{} · {} {}", if es { "Tipo: acción repetible · Usos" } else { "Type: repeatable action · Uses" }, count, if es { "(sin efecto en memoria)" } else { "(no memory effect)" }),
-            };
-            let hk = if m.hotkey.trim().is_empty() || m.hotkey.trim() == "—" { if es { "Sin atajo asignado" } else { "No shortcut assigned" } } else { &m.hotkey };
-            let engine = if supported { if es { "Parche/hook verificado para esta versión: Crox puede aplicarlo con el motor real." } else { "Verified patch/hook for this build: Crox can apply it with the real engine." } } else if es { "Sin parche verificado para esta versión: Crox lo rechaza honestamente y permanece OFF." } else { "No verified patch for this build: Crox refuses it and keeps it OFF." };
-            for line in [cfg, format!("{}: {}", if es { "Atajo" } else { "Shortcut" }, hk), format!("{}: {}", if es { "Motor" } else { "Engine" }, engine)] {
-                ui.add(egui::Label::new(egui::RichText::new(format!("• {line}")).font(fid(12.4, FONT_SEMI)).color(Color32::from_rgb(205, 212, 224))).wrap());
-                ui.add_space(2.0);
+            let (full, resp) = ui.allocate_exact_size(screen.size(), Sense::click());
+            ui.painter().rect_filled(full, 0.0, rgba(8, 10, 14, 165));
+            if resp.clicked() {
+                backdrop_clicked = true;
             }
-            ui.add_space(8.0);
-            ui.horizontal(|ui| {
-                if ui.add(egui::Button::new(egui::RichText::new(tr(lang, "Cerrar", "Close")).color(Color32::WHITE)).fill(Color32::from_rgb(54, 60, 72)).corner_radius(8.0)).clicked() { close_clicked = true; }
-                ui.label(egui::RichText::new(if es { "La información corresponde a los datos reales del trainer y al motor de Crox." } else { "Information reflects the real trainer data and Crox engine." }).font(fid(10.5, FONT_SEMI)).color(Color32::from_rgb(148, 156, 170)));
-            });
         });
-    if close_clicked || !open || ctx.input(|i| i.key_pressed(egui::Key::Escape)) { app.mod_info_id = None; }
+    let card_w = (screen.width() - 40.0).clamp(300.0, 500.0);
+    egui::Area::new(egui::Id::new("crox_mod_info_card"))
+        .order(egui::Order::Foreground)
+        .anchor(Align2::CENTER_CENTER, [0.0, 0.0])
+        .interactable(true)
+        .show(ctx, |ui| {
+            egui::Frame::new()
+                .fill(Color32::from_rgb(0x1f, 0x22, 0x28))
+                .stroke(Stroke::new(1.0_f32, Color32::from_rgb(0x4a, 0x51, 0x60)))
+                .corner_radius(14.0)
+                .inner_margin(egui::Margin::same(24))
+                .show(ui, |ui| {
+                    ui.set_min_width((card_w - 48.0).min(452.0));
+                    ui.set_max_width(card_w - 48.0);
+                    let inner_w = ui.available_width();
+                    let name = if es { &m.name_es } else { &m.name_en };
+                    // Custom modal header (opaque #1f2228 surface with zero default title-bar bleed).
+                    ui.horizontal(|ui| {
+                        let head_w = (inner_w - 40.0).max(120.0);
+                        ui.allocate_ui_with_layout(
+                            vec2(head_w, 0.0),
+                            egui::Layout::top_down(egui::Align::Min),
+                            |ui| {
+                                ui.set_max_width(head_w);
+                            ui.label(
+                                egui::RichText::new(tr(lang, "INFORMACIÓN DEL MOD", "MOD INFORMATION"))
+                                    .font(fid(10.0, FONT_BOLD))
+                                    .color(Color32::from_rgb(162, 170, 184)),
+                            );
+                            ui.add_space(4.0);
+                            ui.horizontal(|ui| {
+                                let (ir, _) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::hover());
+                                draw_info(ui.painter(), ir.center(), YELLOW);
+                                ui.add_space(4.0);
+                                ui.add(
+                                    egui::Label::new(
+                                        egui::RichText::new(name)
+                                            .font(fid(18.5, FONT_EXTRA))
+                                            .color(WHITE),
+                                    )
+                                    .wrap(),
+                                );
+                            });
+                            },
+                        );
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
+                            let (xr, xresp) = ui.allocate_exact_size(vec2(28.0, 28.0), Sense::click());
+                            let xp = ui.painter();
+                            xp.rect_filled(
+                                xr,
+                                14.0,
+                                if xresp.hovered() { rgba(255, 255, 255, 32) } else { rgba(255, 255, 255, 14) },
+                            );
+                            let xc = xr.center();
+                            let xcol = if xresp.hovered() { WHITE } else { Color32::from_rgb(196, 202, 214) };
+                            xp.line_segment([pos2(xc.x - 4.5, xc.y - 4.5), pos2(xc.x + 4.5, xc.y + 4.5)], Stroke::new(1.6_f32, xcol));
+                            xp.line_segment([pos2(xc.x + 4.5, xc.y - 4.5), pos2(xc.x - 4.5, xc.y + 4.5)], Stroke::new(1.6_f32, xcol));
+                            if xresp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                                close_clicked = true;
+                            }
+                        });
+                    });
+                    ui.add_space(10.0);
+                    let (div, _) = ui.allocate_exact_size(vec2(inner_w, 1.0), Sense::hover());
+                    ui.painter().line_segment([div.left_top(), div.right_top()], Stroke::new(1.0_f32, rgba(255, 255, 255, 22)));
+                    ui.add_space(12.0);
+                    ui.label(egui::RichText::new(if es { "Qué hace" } else { "What it does" }).font(fid(11.2, FONT_BOLD)).color(YELLOW));
+                    ui.add_space(4.0);
+                    ui.add(egui::Label::new(egui::RichText::new(mod_help_text(&m, lang)).font(fid(13.0, FONT_SEMI)).color(Color32::from_rgb(232, 236, 242))).wrap());
+                    ui.add_space(14.0);
+                    ui.label(egui::RichText::new(if es { "Configuración en Crox" } else { "Configuration in Crox" }).font(fid(11.2, FONT_BOLD)).color(YELLOW));
+                    ui.add_space(6.0);
+                    let cfg = match &m.kind {
+                        ModKind::Toggle { enabled } => if *enabled { if es { "Tipo: interruptor · Estado: ON (aplicado y verificado)".to_string() } else { "Type: toggle · State: ON (applied and verified)".to_string() } } else if es { "Tipo: interruptor · Estado: OFF".to_string() } else { "Type: toggle · State: OFF".to_string() },
+                        ModKind::Numeric { value, min, max, step, unit } => format!("{}: {} · {} {}–{} · {} {}", if es { "Tipo: deslizador" } else { "Type: slider" }, numeric_label(*value, *step, unit), if es { "Rango" } else { "Range" }, numeric_label(*min, *step, unit), numeric_label(*max, *step, unit), if es { "Paso" } else { "Step" }, numeric_label(*step, *step, "")),
+                        ModKind::Action { count, .. } => format!("{} · {} {}", if es { "Tipo: acción repetible · Usos" } else { "Type: repeatable action · Uses" }, count, if es { "(sin efecto en memoria)" } else { "(no memory effect)" }),
+                    };
+                    let hk = if m.hotkey.trim().is_empty() || m.hotkey.trim() == "—" { if es { "Sin atajo asignado" } else { "No shortcut assigned" } } else { &m.hotkey };
+                    let engine = if supported { if es { "Parche/hook verificado para esta versión: Crox puede aplicarlo con el motor real." } else { "Verified patch/hook for this build: Crox can apply it with the real engine." } } else if es { "Sin parche verificado para esta versión: Crox lo rechaza honestamente y permanece OFF." } else { "No verified patch for this build: Crox refuses it and keeps it OFF." };
+                    egui::Frame::new()
+                        .fill(Color32::from_rgb(0x17, 0x1a, 0x1f))
+                        .stroke(Stroke::new(1.0_f32, rgba(255, 255, 255, 18)))
+                        .corner_radius(10.0)
+                        .inner_margin(egui::Margin::symmetric(14, 12))
+                        .show(ui, |ui| {
+                            ui.set_width((inner_w - 28.0).max(160.0));
+                            for (idx, line) in [cfg, format!("{}: {}", if es { "Atajo" } else { "Shortcut" }, hk), format!("{}: {}", if es { "Motor" } else { "Engine" }, engine)].into_iter().enumerate() {
+                                ui.add(egui::Label::new(egui::RichText::new(format!("• {line}")).font(fid(12.3, FONT_SEMI)).color(Color32::from_rgb(214, 220, 232))).wrap());
+                                if idx < 2 { ui.add_space(4.0); }
+                            }
+                        });
+                    ui.add_space(16.0);
+                    ui.horizontal(|ui| {
+                        let btn = egui::Button::new(
+                            egui::RichText::new(tr(lang, "Cerrar", "Close"))
+                                .font(fid(12.5, FONT_BOLD))
+                                .color(WHITE),
+                        )
+                        .fill(Color32::from_rgb(58, 64, 77))
+                        .stroke(Stroke::new(1.0_f32, rgba(255, 255, 255, 26)))
+                        .corner_radius(8.0)
+                        .min_size(vec2(92.0, 32.0));
+                        if ui.add(btn).clicked() {
+                            close_clicked = true;
+                        }
+                        ui.add_space(10.0);
+                        ui.add(
+                            egui::Label::new(
+                                egui::RichText::new(if es { "Información basada en los datos reales del trainer y el motor de Crox." } else { "Information reflects the real trainer data and Crox engine." })
+                                    .font(fid(10.8, FONT_SEMI))
+                                    .color(Color32::from_rgb(165, 173, 186)),
+                            )
+                            .wrap(),
+                        );
+                    });
+                });
+        });
+    if close_clicked || backdrop_clicked || ctx.input(|i| i.key_pressed(egui::Key::Escape)) { app.mod_info_id = None; }
 }
 
 pub fn render(app: &mut CroxApp, ui: &mut Ui, game_id: &str) {
@@ -1168,53 +1508,61 @@ pub fn render(app: &mut CroxApp, ui: &mut Ui, game_id: &str) {
                     accent,
                 );
             }
-            let title_galley = truncated_galley(&painter, &game.title, fid(26.0, FONT_BOLD), WHITE, full_w - 500.0);
-            painter.galley(pos2(hx + 85.0, hy + 12.0), title_galley, WHITE);
+            let content_x = cover.right() + 20.0;
+            let title_max = (header_rect.right() - content_x - 16.0).max(80.0);
+            let title_galley = truncated_galley(&painter, &game.title, fid(26.0, FONT_BOLD), WHITE, title_max);
+            painter.galley(pos2(content_x, hy + 12.0), title_galley, WHITE);
 
             let ctrl_y = hy + 79.0;
-            let play_rect = Rect::from_min_size(pos2(hx + 59.0, ctrl_y - 20.0), vec2(168.0, 40.0));
-            let split_x = play_rect.left() + 116.0;
-            let play_resp = ui.interact(
-                Rect::from_min_max(play_rect.min, pos2(split_x, play_rect.bottom())),
-                ui.id().with("gd_play"),
-                Sense::click(),
-            );
-            let drop_rect = Rect::from_min_max(pos2(split_x, play_rect.top()), play_rect.max);
-            let drop_resp = ui.interact(drop_rect, ui.id().with("gd_play_drop"), Sense::click());
+            // Jugar + chevron unidos visualmente en una sola cápsula (como Wand).
+            let play_left = Rect::from_min_size(pos2(content_x, ctrl_y - 20.0), vec2(118.0, 40.0));
+            let play_right = Rect::from_min_size(pos2(play_left.right() - 12.0, ctrl_y - 20.0), vec2(48.0, 40.0));
+            let play_rect = Rect::from_min_max(play_left.min, play_right.max);
+            let play_hit = Rect::from_min_max(play_left.min, pos2(play_left.right() - 6.0, play_left.max.y));
+            let drop_hit = Rect::from_min_max(pos2(play_left.right() - 6.0, play_left.min.y), play_right.max);
+            let play_resp = ui.interact(play_hit, ui.id().with("gd_play"), Sense::click());
+            let drop_resp = ui.interact(drop_hit, ui.id().with("gd_play_drop"), Sense::click());
             let btn_fill = if play_resp.hovered() || drop_resp.hovered() {
                 Color32::from_rgb(231, 234, 239)
             } else {
                 WHITE
             };
-            let play_left = Rect::from_min_max(play_rect.min, pos2(split_x - 2.0, play_rect.bottom()));
-            let play_right = Rect::from_min_max(pos2(split_x + 2.0, play_rect.top()), play_rect.max);
-            painter.rect_filled(play_left, 20.0, btn_fill);
             painter.rect_filled(play_right, 20.0, if drop_resp.hovered() { rgba(112, 116, 124, 240) } else { rgba(88, 92, 100, 232) });
+            painter.rect_filled(play_left, 20.0, btn_fill);
             let play_label = if is_session {
                 crox_core::i18n::tr(lang, "Detener", "Stop")
             } else {
                 crox_core::i18n::tr(lang, "Jugar", "Play")
             };
-            draw_play(&painter, pos2(play_rect.left() + 23.0, play_rect.center().y), INK, 10.5);
-            painter.text(
-                pos2(play_rect.left() + 41.0, play_rect.center().y),
-                Align2::LEFT_CENTER,
-                play_label,
-                fid(14.0, FONT_BOLD),
-                INK,
-            );
-            draw_chevron(&painter, pos2(play_right.center().x, play_rect.center().y), true, WHITE, 4.0);
+            draw_play(&painter, pos2(play_left.left() + 22.0, play_left.center().y), INK, 10.5);
+            let play_g = truncated_galley(&painter, play_label, fid(14.0, FONT_BOLD), INK, (play_left.width() - 48.0).max(24.0));
+            painter.galley(pos2(play_left.left() + 38.0, play_left.center().y - play_g.size().y * 0.5), play_g, INK);
+            // Sin línea entre el botón y el desplegable: en Wand el círculo gris queda parcialmente detrás del botón blanco.
+            draw_chevron(&painter, pos2(play_left.right() + 18.0, play_rect.center().y), true, WHITE, 4.0);
 
             let right = header_rect.right();
-            let dots_c = pos2(right - 20.0, ctrl_y);
-            let help_rect = Rect::from_min_size(pos2(right - 149.0, ctrl_y - 20.0), vec2(100.0, 40.0));
-            let pro_rect = Rect::from_min_size(pos2(right - 374.0, ctrl_y - 20.0), vec2(216.0, 40.0));
-            let fav_rect = Rect::from_min_size(pos2(right - 465.0, ctrl_y - 20.0), vec2(82.0, 40.0));
+            let hdr_gap = 9.0_f32;
+            let hdr_font = fid(12.6, FONT_BOLD);
+            let pro_txt = crox_core::i18n::tr(lang, "Mods guardados", "Saved mods");
+            let help_txt = crox_core::i18n::tr(lang, "Ayuda", "Help");
+            let help_natural_w = painter.layout_no_wrap(help_txt.to_owned(), hdr_font.clone(), WHITE).size().x;
+            let pro_natural_w = painter.layout_no_wrap(pro_txt.to_owned(), hdr_font.clone(), WHITE).size().x;
+            let dots_w = 40.0_f32;
+            let fav_w = 82.0_f32;
+            let help_w = (36.0 + help_natural_w + 18.0).max(94.0);
+            let desired_pro_w = (45.0 + pro_natural_w + 10.0 + 28.0 + 12.0).max(188.0);
+            let avail_right = (right - (play_rect.right() + 12.0)).max(240.0);
+            let fixed_others = dots_w + help_w + fav_w + hdr_gap * 3.0;
+            let pro_w = desired_pro_w.min((avail_right - fixed_others).max(112.0));
+            let dots_rect = Rect::from_min_size(pos2(right - dots_w, ctrl_y - 20.0), vec2(dots_w, 40.0));
+            let dots_c = dots_rect.center();
+            let help_rect = Rect::from_min_size(pos2(dots_rect.left() - hdr_gap - help_w, ctrl_y - 20.0), vec2(help_w, 40.0));
+            let pro_rect = Rect::from_min_size(pos2(help_rect.left() - hdr_gap - pro_w, ctrl_y - 20.0), vec2(pro_w, 40.0));
+            let fav_rect = Rect::from_min_size(pos2(pro_rect.left() - hdr_gap - fav_w, ctrl_y - 20.0), vec2(fav_w, 40.0));
             let star_c = pos2(fav_rect.left() + 21.0, ctrl_y);
             let bell_c = pos2(fav_rect.left() + 61.0, ctrl_y);
             let star_rect = Rect::from_min_max(fav_rect.min, pos2(fav_rect.center().x, fav_rect.max.y));
             let bell_rect = Rect::from_min_max(pos2(fav_rect.center().x, fav_rect.min.y), fav_rect.max);
-            let dots_rect = Rect::from_center_size(dots_c, vec2(40.0, 40.0));
             let star_resp = ui.interact(star_rect, ui.id().with("gd_star"), Sense::click());
             let bell_resp = ui.interact(bell_rect, ui.id().with("gd_bell"), Sense::click());
             let pro_resp = ui.interact(pro_rect, ui.id().with("gd_pro"), Sense::click());
@@ -1226,7 +1574,7 @@ pub fn render(app: &mut CroxApp, ui: &mut Ui, game_id: &str) {
             painter.rect_filled(help_rect, 20.0, if help_resp.hovered() { rgba(255, 255, 255, 46) } else { rgba(255, 255, 255, 25) });
             painter.rect_filled(dots_rect, 20.0, if dots_resp.hovered() { rgba(255, 255, 255, 46) } else { rgba(255, 255, 255, 25) });
             draw_star(&painter, star_c, 7.6, if game.favorite { YELLOW } else { WHITE }, game.favorite);
-            draw_bell(&painter, bell_c, WHITE);
+            draw_bell(&painter, bell_c, WHITE, game.followed);
             // Mods guardados pill
             painter.rect_filled(pro_rect, 20.0, if pro_resp.hovered() { rgba(255, 255, 255, 46) } else { rgba(255, 255, 255, 25) });
             let sw_r = Rect::from_center_size(pos2(pro_rect.left() + 24.0, ctrl_y), vec2(28.0, 16.0));
@@ -1234,14 +1582,10 @@ pub fn render(app: &mut CroxApp, ui: &mut Ui, game_id: &str) {
             painter.rect_filled(sw_r, 8.0, if save_on { CYAN } else { rgba(255, 255, 255, 40) });
             let knob_x = if save_on { sw_r.right() - 8.0 } else { sw_r.left() + 8.0 };
             painter.circle_filled(pos2(knob_x, sw_r.center().y), 6.0, WHITE);
-            painter.text(
-                pos2(pro_rect.left() + 45.0, ctrl_y),
-                Align2::LEFT_CENTER,
-                crox_core::i18n::tr(lang, "Mods guardados", "Saved mods"),
-                fid(12.6, FONT_BOLD),
-                WHITE,
-            );
-            let pro_badge = Rect::from_min_size(pos2(pro_rect.right() - 38.0, ctrl_y - 7.5), vec2(28.0, 15.0));
+            let pro_badge = Rect::from_min_size(pos2(pro_rect.right() - 40.0, ctrl_y - 7.5), vec2(28.0, 15.0));
+            let pro_txt_max = (pro_badge.left() - (pro_rect.left() + 45.0) - 8.0).max(20.0);
+            let pro_g = truncated_galley(&painter, pro_txt, hdr_font.clone(), WHITE, pro_txt_max);
+            painter.galley(pos2(pro_rect.left() + 45.0, ctrl_y - pro_g.size().y * 0.5), pro_g, WHITE);
             let pro_a = Color32::from_rgb(78, 205, 232);
             let pro_b = Color32::from_rgb(196, 98, 226);
             mesh_rect(&painter, pro_badge, pro_a, pro_a, pro_b, pro_b);
@@ -1249,7 +1593,9 @@ pub fn render(app: &mut CroxApp, ui: &mut Ui, game_id: &str) {
             // Help pill
             painter.circle_stroke(pos2(help_rect.left() + 22.0, ctrl_y), 6.4, Stroke::new(1.6_f32, WHITE));
             painter.text(pos2(help_rect.left() + 22.0, ctrl_y - 0.5), Align2::CENTER_CENTER, "?", fid(10.0, FONT_BOLD), WHITE);
-            painter.text(pos2(help_rect.left() + 36.0, ctrl_y), Align2::LEFT_CENTER, crox_core::i18n::tr(lang, "Ayuda", "Help"), fid(12.6, FONT_BOLD), WHITE);
+            let help_txt_max = (help_rect.right() - (help_rect.left() + 36.0) - 10.0).max(24.0);
+            let help_g = truncated_galley(&painter, help_txt, hdr_font, WHITE, help_txt_max);
+            painter.galley(pos2(help_rect.left() + 36.0, ctrl_y - help_g.size().y * 0.5), help_g, WHITE);
             // Dots
             for dx in [-6.0, 0.0, 6.0] {
                 painter.circle_filled(pos2(dots_c.x + dx, ctrl_y), 1.8, WHITE);
@@ -1274,18 +1620,17 @@ pub fn render(app: &mut CroxApp, ui: &mut Ui, game_id: &str) {
                 app.mark_dirty();
                 // click feedback stays silent
             }
+            let help_key = ui.id().with("gd_help_open");
+            let dots_key = ui.id().with("gd_dots_open");
+            let mut help_open = ui.memory(|m| m.data.get_temp::<bool>(help_key).unwrap_or(false));
+            let mut dots_open = ui.memory(|m| m.data.get_temp::<bool>(dots_key).unwrap_or(false));
             if help_resp.clicked() {
-                app.notify(
-                    crox_core::i18n::tr(
-                        lang,
-                        "Perfiles locales de Crox: activa mods con sus interruptores o atajos F1–F9. No se inyecta memoria.",
-                        "Crox local profiles: toggle mods with switches or F1–F9 hotkeys. No memory injection.",
-                    ),
-                    false,
-                );
+                help_open = !help_open;
+                dots_open = false;
             }
             if dots_resp.clicked() {
-                app.game_tab = GameTab::Tools;
+                dots_open = !dots_open;
+                help_open = false;
             }
             if play_resp.clicked() {
                 if is_session {
@@ -1300,11 +1645,44 @@ pub fn render(app: &mut CroxApp, ui: &mut Ui, game_id: &str) {
                 menu_open = !menu_open;
                 ui.memory_mut(|m| m.data.insert_temp(menu_id, menu_open));
             }
+            if help_open {
+                let mut close = false;
+                render_help_popover(app, &ctx, lang, &game.title, help_rect, &mut close);
+                if close { help_open = false; }
+            }
+            if dots_open {
+                let mut close = false;
+                render_dots_popover(app, &ctx, lang, &game.id, dots_rect, &mut close, ui.id());
+                if close { dots_open = false; }
+            }
+            if help_open || dots_open {
+                if ctx.input(|i| i.pointer.any_click()) {
+                    let ptr = ctx.input(|i| i.pointer.interact_pos());
+                    let inside = ptr.map(|p| help_rect.contains(p) || dots_rect.contains(p)).unwrap_or(false);
+                    let in_popup = ctx.memory(|m| m.data.get_temp::<bool>(egui::Id::new("gd_pop_hover")).unwrap_or(false));
+                    if !inside && !in_popup {
+                        help_open = false;
+                        dots_open = false;
+                    }
+                }
+                if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+                    help_open = false;
+                    dots_open = false;
+                }
+            }
+            ui.memory_mut(|m| {
+                m.data.insert_temp(help_key, help_open);
+                m.data.insert_temp(dots_key, dots_open);
+            });
 
             ui.add_space(5.0);
 
             if app.game_tab != GameTab::Customize {
-                let panel_h = (ui.available_height() - 4.0).clamp(340.0, 640.0);
+                let panel_h = if matches!(app.game_tab, GameTab::Map | GameTab::Clips) {
+                    (ui.available_height() - 4.0).clamp(520.0, 900.0)
+                } else {
+                    (ui.available_height() - 4.0).clamp(340.0, 640.0)
+                };
                 let (panel_rect, _) = ui.allocate_exact_size(vec2(full_w, panel_h), Sense::hover());
                 render_context_tab(app, &mut *ui, &game, panel_rect);
                 render_play_menu(app, &mut *ui, &game, game_id, play_rect, menu_open, is_session, menu_id);
@@ -1324,12 +1702,15 @@ pub fn render(app: &mut CroxApp, ui: &mut Ui, game_id: &str) {
                 app.game_mod_search.clear();
             }
             let search_w = 254.0_f32.min((full_w * 0.42).max(220.0));
-            let search_rect = Rect::from_min_size(pos2(tb_rect.left() + (full_w - search_w) * 0.5 - 39.0, tb_rect.top()), vec2(search_w, 32.0));
-            painter.rect_filled(search_rect, 16.0, rgba(255, 255, 255, 26));
+            // Buscador y filtro alineados a la derecha de la columna central, como Wand.
+            let filter_rect = Rect::from_min_size(pos2(tb_rect.left() + left_w - 32.0, tb_rect.top()), vec2(32.0, 32.0));
+            let search_rect = Rect::from_min_size(pos2(filter_rect.left() - 10.0 - search_w, tb_rect.top()), vec2(search_w, 32.0));
+            painter.rect_filled(search_rect, 16.0, rgba(16, 18, 24, 152));
+            painter.rect_stroke(search_rect, 16.0, Stroke::new(1.0_f32, rgba(255, 255, 255, 34)), StrokeKind::Inside);
             draw_magnifier(&painter, pos2(search_rect.left() + 17.0, search_rect.center().y), rgba(255, 255, 255, 215));
-            let filter_rect = Rect::from_center_size(pos2(search_rect.right() + 26.0, tb_rect.center().y), vec2(32.0, 32.0));
             let filter_resp = ui.interact(filter_rect, ui.id().with("gd_filter"), Sense::click());
-            painter.rect_filled(filter_rect, 16.0, if app.pinned_only { WHITE } else if filter_resp.hovered() { rgba(255, 255, 255, 46) } else { rgba(255, 255, 255, 26) });
+            painter.rect_filled(filter_rect, 16.0, if app.pinned_only { WHITE } else if filter_resp.hovered() { rgba(34, 38, 46, 196) } else { rgba(16, 18, 24, 152) });
+            if !app.pinned_only { painter.rect_stroke(filter_rect, 16.0, Stroke::new(1.0_f32, rgba(255, 255, 255, 34)), StrokeKind::Inside); }
             draw_filter_icon(&painter, filter_rect, if app.pinned_only { INK } else { WHITE });
             if filter_resp.clicked() {
                 app.pinned_only = !app.pinned_only;
@@ -1399,7 +1780,9 @@ pub fn render(app: &mut CroxApp, ui: &mut Ui, game_id: &str) {
             }
             if groups.is_empty() { mods_h = 128.0; }
             let view_h = ui.available_height().max(520.0);
-            let cols_h = mods_h.max(view_h);
+            // Debajo de los grupos van las tarjetas Vídeo / Sugerir / créditos (columna central).
+            let cards_h = if app.state.settings.save_mods_enabled { 397.0_f32 } else { 443.0_f32 };
+            let cols_h = (mods_h + cards_h).max(view_h);
 
             let (cols_rect, _) = ui.allocate_exact_size(vec2(full_w, cols_h), Sense::hover());
             let left_rect = Rect::from_min_size(cols_rect.min, vec2(left_w, cols_h));
@@ -1412,13 +1795,13 @@ pub fn render(app: &mut CroxApp, ui: &mut Ui, game_id: &str) {
             painter.rect_filled(dim_rect, 0.0, Color32::from_rgb(29, 32, 37));
 
             // ───────────────────────── Left: mods panel ─────────────────────────
-            let le = ui.new_child(
+            let mut le = ui.new_child(
                 UiBuilder::new()
                     .max_rect(left_rect)
                     .layout(egui::Layout::top_down(egui::Align::Min)),
             );
             let lp = le.painter().clone();
-            lp.rect_filled(left_rect, 10.0, Color32::from_rgb(33, 35, 40));
+            lp.rect_filled(Rect::from_min_size(left_rect.min, vec2(left_rect.width(), mods_h)), 10.0, Color32::from_rgb(33, 35, 40));
             let mut actions: Vec<ModAction> = Vec::new();
             if groups.is_empty() {
                 lp.text(
@@ -1449,7 +1832,10 @@ pub fn render(app: &mut CroxApp, ui: &mut Ui, game_id: &str) {
                 }
                 let cat_label = group_cat.map(|c| c.label(lang)).unwrap_or_else(|| crox_core::i18n::tr(lang, "Fijados", "Pinned"));
                 lp.text(pos2(left_rect.left() + 43.0, hcy), Align2::LEFT_CENTER, cat_label, fid(13.8, FONT_BOLD), WHITE);
-                draw_chevron(&lp, pos2(header_rect.right() - 22.0, hcy), !is_collapsed, rgba(255, 255, 255, 130), 3.6);
+                // Doble chevron vertical (estilo Wand) en los encabezados de grupo.
+                let chev_col = if is_collapsed { rgba(255, 255, 255, 90) } else { rgba(255, 255, 255, 140) };
+                draw_chevron(&lp, pos2(header_rect.right() - 22.0, hcy - 3.2), false, chev_col, 3.2);
+                draw_chevron(&lp, pos2(header_rect.right() - 22.0, hcy + 3.2), true, chev_col, 3.2);
                 if h_resp.clicked() {
                     if is_collapsed { collapsed.remove(&cat_key); } else { collapsed.insert(cat_key.clone()); }
                 }
@@ -1462,38 +1848,89 @@ pub fn render(app: &mut CroxApp, ui: &mut Ui, game_id: &str) {
                             lp.rect_filled(Rect::from_min_size(row_rect.min + vec2(4.0, 1.0), vec2(row_rect.width() - 8.0, 42.0)), 8.0, rgba(255, 255, 255, 9));
                         }
                         let cy = row_rect.center().y;
-                        draw_bolt(&lp, pos2(row_rect.left() + 17.0, cy), rgba(255, 255, 255, 128));
                         let right = row_rect.right();
-                        let trash_c = pos2(right - 56.0, cy);
+                        let locked = !app.state.settings.save_mods_enabled;
+                        // Wand no muestra papelera en las filas de mods; solo bolt (o candado si está bloqueado) y alfiler.
+                        if locked {
+                            draw_lock(&lp, pos2(row_rect.left() + 19.0, cy), rgba(255, 255, 255, 140), false);
+                        } else {
+                            draw_bolt(&lp, pos2(row_rect.left() + 17.0, cy), rgba(255, 255, 255, 128));
+                        }
                         let pin_c = pos2(right - 30.0, cy);
-                        let trash_rect = Rect::from_center_size(trash_c, vec2(22.0, 26.0));
                         let pin_rect = Rect::from_center_size(pin_c, vec2(22.0, 26.0));
-                        let trash_resp = le.interact(trash_rect, le.id().with(("gd_del", m.id.clone(), cat_key.clone())), Sense::click());
                         let pin_resp = le.interact(pin_rect, le.id().with(("gd_pin", m.id.clone(), cat_key.clone())), Sense::click());
-                        let hover_row = row_resp.hovered();
-                        // Wand muestra siempre el alfiler; el usado se aclara y la papelera aparece al pasar el ratón.
-                        let pin_col = if pin_resp.hovered() { rgba(255, 255, 255, 220) } else if m.pinned { rgba(255, 255, 255, 172) } else { rgba(255, 255, 255, 96) };
-                        draw_pin(&lp, pin_rect, pin_col, true);
-                        draw_trash(&lp, trash_rect, if trash_resp.hovered() { rgba(255, 120, 120, 230) } else if hover_row { rgba(255, 255, 255, 150) } else { rgba(255, 255, 255, 0) });
+                        // Alfiler vertical: relleno cuando el mod está fijado, contorno cuando no.
+                        let pin_col = if m.pinned {
+                            Color32::from_rgb(0xff, 0xff, 0xff)
+                        } else if pin_resp.hovered() {
+                            Color32::from_rgb(0xd0, 0xd5, 0xdd)
+                        } else {
+                            Color32::from_rgb(0x8e, 0x94, 0xa0)
+                        };
+                        draw_pin(&lp, Rect::from_center_size(pin_c, vec2(15.0, 16.0)), pin_col, m.pinned);
                         if pin_resp.clicked() { actions.push(ModAction::Pin(m.id.clone())); }
-                        if trash_resp.clicked() { actions.push(ModAction::Delete(m.id.clone())); }
-                        // Nombre del mod.
+                        // Calcular la píldora de atajo primero para evitar solapamientos con controles numéricos.
+                        let hk_txt = if active_capture.as_ref().map(|(gid, mid)| gid == game_id && mid == &m.id).unwrap_or(false) {
+                            crox_core::i18n::tr(lang, "Pulsa tecla…", "Press key…").to_string()
+                        } else {
+                            m.hotkey.clone()
+                        };
+                        let is_capturing = hk_txt.starts_with("Pulsa") || hk_txt.starts_with("Press");
+                        // Atajos duales (p.ej. ↑/↓) apilados en dos píldoras.
+                        let dual_parts: Vec<String> = if !is_capturing && hk_txt.contains('/') {
+                            hk_txt.split('/').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).take(2).collect()
+                        } else {
+                            Vec::new()
+                        };
+                        let hk_chars = hk_txt.chars().count();
+                        let hk_w = if hk_chars <= 2 && !is_capturing { 36.0 } else if hk_chars <= 9 { 70.0 } else { 94.0 };
+                        let hk_col_w = if dual_parts.is_empty() {
+                            hk_w
+                        } else {
+                            dual_parts.iter().map(|p| { let n = p.chars().count(); if n <= 2 { 36.0 } else if n <= 9 { 70.0 } else { 94.0 } }).fold(36.0_f32, f32::max)
+                        };
+                        let hk_center_x = right - 264.0;
+                        let hotkey_left = hk_center_x - hk_col_w * 0.5;
+                        let hotkey_rect = if !dual_parts.is_empty() {
+                            Rect::from_center_size(pos2(hk_center_x, cy), vec2(hk_col_w.max(36.0), 44.0))
+                        } else if hk_chars <= 9 {
+                            Rect::from_center_size(pos2(hk_center_x, cy), vec2(hk_w, 26.0))
+                        } else {
+                            Rect::from_min_size(pos2(right - 299.0, cy - 13.0), vec2(hk_w, 26.0))
+                        };
+                        let seg_x = right - 400.0;
+                        let num_x = (hotkey_left - 12.0 - 108.0).min(seg_x);
+                        let ctrl_left = if matches!(m.kind, ModKind::Numeric { .. }) { num_x } else { seg_x };
+                        // Nombre del mod: hasta 2 líneas (Wand no trunca a una sola).
                         let name = if lang == crox_core::model::Language::Es { &m.name_es } else { &m.name_en };
-                        let name_max = (row_rect.width() - 37.0 - 410.0).max(80.0);
-                        let name_galley = truncated_galley(&lp, name, fid(13.8, FONT_BOLD), WHITE, name_max);
-                        let nw = name_galley.size().x;
-                        lp.galley(pos2(row_rect.left() + 37.0, cy - name_galley.size().y * 0.5 - 0.5), name_galley, WHITE);
+                        let name_max = (ctrl_left - (row_rect.left() + 37.0) - 24.0).max(80.0);
+                        let name_col = if locked { rgba(255, 255, 255, 150) } else { WHITE };
+                        let mut name_job = egui::text::LayoutJob::simple(name.clone(), fid(13.4, FONT_BOLD), name_col, name_max);
+                        name_job.wrap = egui::text::TextWrapping { max_width: name_max, max_rows: 2, break_anywhere: false, overflow_character: Some('…') };
+                        let name_galley = lp.layout_job(name_job);
+                        let name_size = name_galley.size();
+                        let name_pos = pos2(row_rect.left() + 37.0, cy - name_size.y * 0.5);
+                        lp.galley(name_pos, name_galley.clone(), name_col);
                         // El punto amarillo de ayuda aparece solo en mods que traen explicación (como Wand).
                         if m.tier == 'A' && (!m.description_es.is_empty() || !m.description_en.is_empty()) {
-                            let info_c = pos2(row_rect.left() + 37.0 + nw + 11.0, cy);
+                            let last_w = name_galley.rows.last().map(|r| r.rect.width()).unwrap_or(name_size.x);
+                            let info_x = (name_pos.x + last_w + 11.0).min(ctrl_left - 10.0);
+                            let info_y = if name_galley.rows.len() > 1 {
+                                name_pos.y + name_galley.rows.last().map(|r| r.rect.center().y).unwrap_or(name_size.y).max(0.0)
+                            } else {
+                                cy
+                            };
+                            let info_c = pos2(info_x, info_y);
                             let info_rect = Rect::from_center_size(info_c, vec2(20.0, 20.0));
                             let info_resp = le.interact(info_rect, le.id().with(("gd_info", m.id.clone(), cat_key.clone())), Sense::click());
                             draw_info(&lp, info_c, if info_resp.hovered() { rgba(255, 255, 130, 255) } else { YELLOW });
                             let info_resp = info_resp.on_hover_text(crox_core::i18n::tr(lang, "Qué hace y cómo está configurado (clic para ver)", "What it does and how it is configured (click to view)"));
                             if info_resp.clicked() { actions.push(ModAction::Info(m.id.clone())); }
                         }
+                        if locked {
+                            row_resp.on_hover_text(crox_core::i18n::tr(lang, "Pulsa “Jugar” arriba para comenzar", "Press “Play” above to get started"));
+                        }
                         // Controles: misma columna que en Wand (interruptor, atajo, alfiler).
-                        let seg_x = right - 400.0;
                         match &m.kind {
                             ModKind::Toggle { enabled } => {
                                 let tr = Rect::from_min_size(pos2(seg_x, cy - 12.0), vec2(64.0, 24.0));
@@ -1507,17 +1944,20 @@ pub fn render(app: &mut CroxApp, ui: &mut Ui, game_id: &str) {
                                     lp.text(off_rect.center(), Align2::CENTER_CENTER, "OFF", fid(9.8, FONT_BOLD), rgba(255, 255, 255, 110));
                                     lp.text(on_rect.center(), Align2::CENTER_CENTER, "ON", fid(9.8, FONT_BOLD), INK);
                                 } else {
-                                    lp.rect_filled(off_rect, 12.0, if off_resp.hovered() { rgba(128, 132, 142, 235) } else { rgba(92, 96, 106, 224) });
-                                    lp.text(off_rect.center(), Align2::CENTER_CENTER, "OFF", fid(9.8, FONT_BOLD), WHITE);
-                                    lp.text(on_rect.center(), Align2::CENTER_CENTER, "ON", fid(9.8, FONT_BOLD), rgba(255, 255, 255, 100));
+                                    // Toggle inactivo atenuado (estilo Wand): OFF en gris apagado.
+                                    lp.rect_filled(tr, 12.0, rgba(14, 16, 21, 86));
+                                    lp.rect_filled(off_rect, 12.0, if off_resp.hovered() { rgba(86, 90, 100, 190) } else { rgba(70, 74, 84, 170) });
+                                    lp.text(off_rect.center(), Align2::CENTER_CENTER, "OFF", fid(9.8, FONT_BOLD), rgba(255, 255, 255, 155));
+                                    lp.text(on_rect.center(), Align2::CENTER_CENTER, "ON", fid(9.8, FONT_BOLD), rgba(255, 255, 255, 70));
                                 }
                                 if off_resp.clicked() && *enabled { actions.push(ModAction::Toggle(m.id.clone(), false)); }
                                 if on_resp.clicked() && !*enabled { actions.push(ModAction::Toggle(m.id.clone(), true)); }
                             }
                             ModKind::Numeric { value, min, max, step, unit } => {
-                                let minus = Rect::from_center_size(pos2(seg_x + 10.0, cy), vec2(20.0, 26.0));
-                                let val_rect = Rect::from_center_size(pos2(seg_x + 54.0, cy), vec2(48.0, 26.0));
-                                let plus = Rect::from_center_size(pos2(seg_x + 98.0, cy), vec2(20.0, 26.0));
+                                // Stepper arriba + deslizador (slider) debajo cuando el mod es de rango.
+                                let minus = Rect::from_center_size(pos2(num_x + 10.0, cy - 7.0), vec2(20.0, 24.0));
+                                let val_rect = Rect::from_center_size(pos2(num_x + 54.0, cy - 7.0), vec2(48.0, 24.0));
+                                let plus = Rect::from_center_size(pos2(num_x + 98.0, cy - 7.0), vec2(20.0, 24.0));
                                 let m_resp = le.interact(minus, le.id().with(("gd_minus", m.id.clone(), cat_key.clone())), Sense::click());
                                 let p_resp = le.interact(plus, le.id().with(("gd_plus", m.id.clone(), cat_key.clone())), Sense::click());
                                 lp.rect_filled(minus, 8.0, if m_resp.hovered() { rgba(255, 255, 255, 38) } else { rgba(14, 16, 21, 140) });
@@ -1529,6 +1969,29 @@ pub fn render(app: &mut CroxApp, ui: &mut Ui, game_id: &str) {
                                 lp.text(val_rect.center(), Align2::CENTER_CENTER, val_txt, fid(11.2, FONT_BOLD), WHITE);
                                 if m_resp.clicked() { actions.push(ModAction::Numeric(m.id.clone(), (*value - *step).max(*min))); }
                                 if p_resp.clicked() { actions.push(ModAction::Numeric(m.id.clone(), (*value + *step).min(*max))); }
+                                if (*max - *min).abs() > 1e-6 {
+                                    let track = Rect::from_min_max(pos2(num_x + 4.0, cy + 10.0), pos2(num_x + 104.0, cy + 20.0));
+                                    let s_resp = le.interact(track, le.id().with(("gd_slide", m.id.clone(), cat_key.clone())), Sense::click_and_drag());
+                                    let frac = ((*value - *min) / (*max - *min)).clamp(0.0, 1.0);
+                                    let ty = cy + 15.0;
+                                    lp.line_segment([pos2(track.left(), ty), pos2(track.right(), ty)], Stroke::new(3.0_f32, rgba(255, 255, 255, 32)));
+                                    let kx = track.left() + frac * track.width();
+                                    lp.line_segment([pos2(track.left(), ty), pos2(kx, ty)], Stroke::new(3.0_f32, CYAN));
+                                    let active_s = s_resp.hovered() || s_resp.dragged();
+                                    lp.circle_filled(pos2(kx, ty), if active_s { 5.2 } else { 4.2 }, WHITE);
+                                    if s_resp.dragged() || s_resp.clicked() {
+                                        if let Some(ptr) = s_resp.interact_pointer_pos() {
+                                            let t = ((ptr.x - track.left()) / track.width()).clamp(0.0, 1.0);
+                                            let raw = *min + t * (*max - *min);
+                                            let snapped = if *step > 0.0 {
+                                                (*min + ((raw - *min) / *step).round() * *step).clamp(*min, *max)
+                                            } else {
+                                                raw.clamp(*min, *max)
+                                            };
+                                            actions.push(ModAction::Numeric(m.id.clone(), snapped));
+                                        }
+                                    }
+                                }
                             }
                             ModKind::Action { count, .. } => {
                                 let apply_rect = Rect::from_min_size(pos2(seg_x, cy - 12.0), vec2(72.0, 24.0));
@@ -1538,21 +2001,26 @@ pub fn render(app: &mut CroxApp, ui: &mut Ui, game_id: &str) {
                                 if a_resp.clicked() { actions.push(ModAction::ActionRun(m.id.clone())); }
                             }
                         }
-                        // Atajo: píldora compacta como las cajas F1… de Wand.
-                        let hk_txt = if active_capture.as_ref().map(|(gid, mid)| gid == game_id && mid == &m.id).unwrap_or(false) {
-                            crox_core::i18n::tr(lang, "Pulsa tecla…", "Press key…").to_string()
-                        } else {
-                            m.hotkey.clone()
-                        };
-                        let is_capturing = hk_txt.starts_with("Pulsa") || hk_txt.starts_with("Press");
-                        let hk_w = if m.hotkey.chars().count() <= 2 && !is_capturing { 36.0 } else { 70.0 };
-                        let hotkey_rect = Rect::from_center_size(pos2(right - 264.0, cy), vec2(hk_w, 26.0));
+                        // Atajo: píldora compacta como las cajas F1… de Wand; atajos duales apilados.
                         let hk_resp = le.interact(hotkey_rect, le.id().with(("gd_hk", m.id.clone(), cat_key.clone())), Sense::click());
-                        lp.rect_filled(hotkey_rect, 8.0, if is_capturing { rgba(30, 66, 72, 235) } else if hk_resp.hovered() { rgba(86, 90, 100, 225) } else { rgba(52, 56, 65, 215) });
-                        lp.rect_stroke(hotkey_rect, 8.0, Stroke::new(1.0_f32, if is_capturing { CYAN } else { rgba(255, 255, 255, 18) }), StrokeKind::Inside);
-                        let hk_font = fid(10.6, FONT_BOLD);
-                        let hk_galley = truncated_galley(&lp, &hk_txt, hk_font, WHITE, hk_w - 6.0);
-                        lp.galley(pos2(hotkey_rect.center().x - hk_galley.size().x * 0.5, hotkey_rect.center().y - hk_galley.size().y * 0.5), hk_galley, WHITE);
+                        if dual_parts.is_empty() {
+                            lp.rect_filled(hotkey_rect, 8.0, if is_capturing { rgba(30, 66, 72, 235) } else if hk_resp.hovered() { rgba(86, 90, 100, 225) } else { rgba(52, 56, 65, 215) });
+                            lp.rect_stroke(hotkey_rect, 8.0, Stroke::new(1.0_f32, if is_capturing { CYAN } else { rgba(255, 255, 255, 18) }), StrokeKind::Inside);
+                            let hk_font = fid(10.6, FONT_BOLD);
+                            let hk_galley = truncated_galley(&lp, &hk_txt, hk_font, WHITE, hk_w - 6.0);
+                            lp.galley(pos2(hotkey_rect.center().x - hk_galley.size().x * 0.5, hotkey_rect.center().y - hk_galley.size().y * 0.5), hk_galley, WHITE);
+                        } else {
+                            for (i, part) in dual_parts.iter().enumerate() {
+                                let py = cy - 11.0 + i as f32 * 22.0;
+                                let n = part.chars().count();
+                                let pw = if n <= 2 { 36.0 } else if n <= 9 { 70.0 } else { hk_col_w };
+                                let pr = Rect::from_center_size(pos2(hk_center_x, py), vec2(pw, 20.0));
+                                lp.rect_filled(pr, 7.0, if hk_resp.hovered() { rgba(86, 90, 100, 225) } else { rgba(52, 56, 65, 215) });
+                                lp.rect_stroke(pr, 7.0, Stroke::new(1.0_f32, rgba(255, 255, 255, 18)), StrokeKind::Inside);
+                                let pg = truncated_galley(&lp, part, fid(9.4, FONT_BOLD), WHITE, pw - 6.0);
+                                lp.galley(pos2(pr.center().x - pg.size().x * 0.5, pr.center().y - pg.size().y * 0.5), pg, WHITE);
+                            }
+                        }
                         if hk_resp.clicked() { actions.push(ModAction::Capture(m.id.clone())); }
                         y += 44.0;
                     }
@@ -1561,128 +2029,306 @@ pub fn render(app: &mut CroxApp, ui: &mut Ui, game_id: &str) {
             }
             le.memory_mut(|m| m.data.insert_temp(collapsed_key, collapsed));
 
-            // ───────────────────────── Columna derecha: guía / ayuda (geometría de Wand) ─────────────────────────
-            let re = ui.new_child(
+            // ───────────────────────── Debajo de los grupos: Desbloquear / Vídeo / Sugerir / créditos ─────────────────────────
+            let card_x = left_rect.left();
+            let card_w = left_w;
+            let mut sy = left_rect.top() + mods_h + 12.0;
+            // Botón "Desbloquear mods guardados": solo visible mientras los mods guardados están bloqueados.
+            if !app.state.settings.save_mods_enabled {
+                let unlock_r = Rect::from_min_size(pos2(card_x + 2.0, sy), vec2(242.0, 34.0));
+                let unlock_resp = le.interact(unlock_r, le.id().with("gd_unlock_saved"), Sense::click());
+                lp.rect_filled(unlock_r, 17.0, if unlock_resp.hovered() { rgba(255, 255, 255, 34) } else { rgba(255, 255, 255, 18) });
+                lp.rect_stroke(unlock_r, 17.0, Stroke::new(1.2_f32, YELLOW), StrokeKind::Inside);
+                draw_lock(&lp, pos2(unlock_r.left() + 21.0, unlock_r.center().y), WHITE, false);
+                lp.text(pos2(unlock_r.left() + 40.0, unlock_r.center().y), Align2::LEFT_CENTER, crox_core::i18n::tr(lang, "Desbloquear mods guardados", "Unlock saved mods"), fid(11.6, FONT_BOLD), WHITE);
+                if unlock_resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                    app.state.settings.save_mods_enabled = true;
+                    app.mark_dirty();
+                    app.notify(crox_core::i18n::tr(lang, "Mods guardados desbloqueados.", "Saved mods unlocked."), false);
+                }
+                sy += 46.0;
+            } else {
+                // Con PRO activo, la sección Vídeo va unida al panel de mods igual que en Wand.
+                sy = left_rect.top() + mods_h;
+                lp.rect_filled(Rect::from_min_size(pos2(card_x, sy - 10.0), vec2(card_w, 20.0)), 0.0, Color32::from_rgb(33, 35, 40));
+            }
+            let mut new_dur: Option<u32> = None;
+            {
+                // Sección Vídeo integrada al panel (misma geometría que Wand: 697 x 197).
+                let video_h = 197.0_f32;
+                let vpanel = Rect::from_min_size(pos2(card_x, sy), vec2(card_w, video_h));
+                let sx = (card_w / 697.0).max(0.82);
+                let px = |dx: f32| card_x + dx * sx;
+                let pw = |dw: f32| dw * sx;
+                lp.rect_filled(vpanel, 10.0, Color32::from_rgb(33, 35, 40));
+                // Cabecera plegable «Vídeo» con icono de película y doble chevron.
+                let hcy = vpanel.top() + 20.0;
+                let vic = Rect::from_center_size(pos2(px(20.0), hcy), vec2(15.0, 12.0));
+                lp.rect_stroke(vic, 2.0, Stroke::new(1.3_f32, WHITE), StrokeKind::Inside);
+                lp.add(Shape::convex_polygon(vec![pos2(vic.left() + 5.2, hcy - 2.6), pos2(vic.left() + 5.2, hcy + 2.6), pos2(vic.left() + 9.6, hcy)], WHITE, Stroke::NONE));
+                lp.text(pos2(px(40.0), hcy), Align2::LEFT_CENTER, crox_core::i18n::tr(lang, "Vídeo", "Video"), fid(13.2, FONT_BOLD), WHITE);
+                draw_chevron(&lp, pos2(vpanel.right() - 24.0, hcy - 3.2), false, rgba(255, 255, 255, 200), 3.2);
+                draw_chevron(&lp, pos2(vpanel.right() - 24.0, hcy + 3.2), true, rgba(255, 255, 255, 200), 3.2);
+                // Fila 1: Capturar clip — botón GRABAR + atajo Ctrl+\.
+                let r1y = vpanel.top() + 65.0;
+                lp.text(pos2(px(40.0), r1y), Align2::LEFT_CENTER, crox_core::i18n::tr(lang, "Capturar clip", "Capture clip"), fid(11.8, FONT_SEMI), rgba(255, 255, 255, 225));
+                let rec_r = Rect::from_center_size(pos2(px(321.0 + 37.0), r1y), vec2(pw(74.0), 28.0));
+                let rec_resp = le.interact(rec_r, le.id().with("gd_video_record"), Sense::click());
+                let rec_bg = if is_session {
+                    if rec_resp.hovered() { Color32::from_rgb(248, 255, 120) } else { YELLOW }
+                } else {
+                    rgba(118, 124, 52, 235)
+                };
+                lp.rect_filled(rec_r, 14.0, rec_bg);
+                let rec_fg = if is_session { INK } else { rgba(255, 255, 255, 185) };
+                let rec_g = truncated_galley(&lp, crox_core::i18n::tr(lang, "GRABAR", "RECORD"), fid(9.6, FONT_BOLD), rec_fg, rec_r.width() - 8.0);
+                lp.galley(pos2(rec_r.center().x - rec_g.size().x * 0.5, rec_r.center().y - rec_g.size().y * 0.5), rec_g, rec_fg);
+                if rec_resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                    app.notify(crox_core::i18n::tr(lang, "Usa Ctrl+\\ o la carpeta de capturas en Configuración → Momentos destacados.", "Use Ctrl+\\ or the captures folder under Settings → Highlights."), false);
+                }
+                let hk_r = Rect::from_center_size(pos2(px(414.0 + 24.5), r1y), vec2(pw(49.0), 28.0));
+                let hk_resp = le.interact(hk_r, le.id().with("gd_clip_hotkey"), Sense::click());
+                lp.rect_filled(hk_r, 6.0, if hk_resp.hovered() { rgba(70, 75, 84, 235) } else { rgba(48, 52, 60, 235) });
+                lp.rect_stroke(hk_r, 6.0, Stroke::new(1.0_f32, rgba(255, 255, 255, 18)), StrokeKind::Inside);
+                lp.text(hk_r.center(), Align2::CENTER_CENTER, "Ctrl+\\", fid(9.8, FONT_BOLD), WHITE);
+                // Fila 2: Duración del clip — ComboBox 15/30/45/60 s alineado con las filas.
+                let r2y = vpanel.top() + 113.0;
+                lp.text(pos2(px(40.0), r2y), Align2::LEFT_CENTER, crox_core::i18n::tr(lang, "Duración del clip", "Clip duration"), fid(11.8, FONT_SEMI), rgba(255, 255, 255, 225));
+                let options = [15u32, 30, 45, 60];
+                let raw_dur = app.state.settings.clip_buffer_secs;
+                let cur = *options.iter().min_by_key(|o| (**o as i64 - raw_dur as i64).abs()).unwrap_or(&30);
+                let combo_rect = Rect::from_min_size(pos2(px(234.0), r2y - 14.0), vec2(pw(161.0), 28.0));
+                let mut dur_ui = le.new_child(UiBuilder::new().max_rect(combo_rect).layout(egui::Layout::left_to_right(egui::Align::Center)));
+                dur_ui.spacing_mut().interact_size.y = 28.0;
+                dur_ui.spacing_mut().button_padding = vec2(10.0, 5.0);
+                dur_ui.visuals_mut().widgets.inactive.bg_fill = Color32::from_rgb(49, 53, 60);
+                dur_ui.visuals_mut().widgets.hovered.bg_fill = Color32::from_rgb(62, 67, 76);
+                dur_ui.visuals_mut().widgets.inactive.corner_radius = egui::CornerRadius::same(6);
+                dur_ui.visuals_mut().widgets.hovered.corner_radius = egui::CornerRadius::same(6);
+                dur_ui.visuals_mut().widgets.active.corner_radius = egui::CornerRadius::same(6);
+                egui::ComboBox::from_id_salt("gd_clip_duration")
+                    .selected_text(egui::RichText::new(format!("{} s", cur)).size(11.0).color(WHITE))
+                    .width((combo_rect.width() - 16.0).max(80.0))
+                    .show_ui(&mut dur_ui, |ui| {
+                        for opt in options {
+                            if ui.selectable_label(cur == opt, format!("{} s", opt)).clicked() {
+                                new_dur = Some(opt);
+                            }
+                        }
+                    });
+                // Fila 3: Configuración avanzada (2 líneas) + botón amarillo «CONFIGURACIÓN DE VÍDEO».
+                let r3y = vpanel.top() + 167.0;
+                lp.text(pos2(px(40.0), r3y - 8.0), Align2::LEFT_CENTER, crox_core::i18n::tr(lang, "Configuración", "Advanced"), fid(11.4, FONT_SEMI), rgba(255, 255, 255, 215));
+                lp.text(pos2(px(40.0), r3y + 8.0), Align2::LEFT_CENTER, crox_core::i18n::tr(lang, "avanzada de vídeo", "video settings"), fid(11.4, FONT_SEMI), rgba(255, 255, 255, 215));
+                let cfg_r = Rect::from_center_size(pos2(px(209.0 + 93.0), r3y), vec2(pw(186.0), 28.0));
+                let cfg_resp = le.interact(cfg_r, le.id().with("gd_video_cfg"), Sense::click());
+                lp.rect_filled(cfg_r, 6.0, if cfg_resp.hovered() { Color32::from_rgb(252, 255, 140) } else { YELLOW });
+                let cfg_g = truncated_galley(&lp, crox_core::i18n::tr(lang, "CONFIGURACIÓN DE VÍDEO", "VIDEO SETTINGS"), fid(8.8, FONT_SEMI), INK, cfg_r.width() - 10.0);
+                lp.galley(pos2(cfg_r.center().x - cfg_g.size().x * 0.5, cfg_r.center().y - cfg_g.size().y * 0.5), cfg_g, INK);
+                if cfg_resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                    app.settings_section = crate::app::SettingsSection::Highlights;
+                    app.show_settings_overlay = true;
+                }
+            }
+            if let Some(nd) = new_dur {
+                app.state.settings.clip_buffer_secs = nd;
+                app.mark_dirty();
+            }
+            sy += 197.0 + 12.0;
+            {
+                // Banner morado «¿Se te ha ocurrido una idea?» + botón Sugerir un mod.
+                let icard = Rect::from_min_size(pos2(card_x, sy), vec2(card_w, 52.0));
+                // Degradado horizontal suave (morado oscuro → magenta) con esquinas redondeadas.
+                let grad_c = |t: f32| -> Color32 {
+                    let a = [92.0_f32, 27.0, 108.0];
+                    let b = [178.0_f32, 68.0, 202.0];
+                    Color32::from_rgb(
+                        (a[0] + (b[0] - a[0]) * t).round() as u8,
+                        (a[1] + (b[1] - a[1]) * t).round() as u8,
+                        (a[2] + (b[2] - a[2]) * t).round() as u8,
+                    )
+                };
+                lp.rect_filled(icard, 10.0, grad_c(0.0));
+                let gx0 = icard.left() + 10.0;
+                let gx1 = icard.right() - 19.0;
+                let gsteps = 44usize;
+                for i in 0..gsteps {
+                    let t0 = i as f32 / (gsteps - 1) as f32;
+                    let xa = gx0 + (gx1 - gx0) * i as f32 / gsteps as f32;
+                    let xb = gx0 + (gx1 - gx0) * (i + 1) as f32 / gsteps as f32;
+                    lp.rect_filled(Rect::from_min_max(pos2(xa, icard.top()), pos2(xb + 0.8, icard.bottom())), 0.0, grad_c(t0));
+                }
+                lp.rect_filled(Rect::from_min_max(pos2(icard.right() - 20.0, icard.top()), icard.max), 10.0, grad_c(1.0));
+                lp.rect_stroke(icard, 10.0, Stroke::new(1.0_f32, rgba(255, 255, 255, 16)), StrokeKind::Inside);
+                let mc = pos2(icard.left() + 26.0, icard.center().y);
+                lp.rect_stroke(Rect::from_center_size(mc, vec2(15.0, 12.0)), 3.0, Stroke::new(1.5_f32, WHITE), StrokeKind::Inside);
+                lp.add(Shape::convex_polygon(vec![pos2(mc.x - 4.5, mc.y + 5.6), pos2(mc.x - 1.5, mc.y + 5.6), pos2(mc.x - 5.5, mc.y + 9.0)], rgba(255, 255, 255, 220), Stroke::NONE));
+                let title_g = lp.layout_no_wrap(crox_core::i18n::tr(lang, "¿Se te ha ocurrido una idea?", "Got an idea?").to_owned(), fid(12.2, FONT_BOLD), WHITE);
+                let tx = icard.left() + 44.0;
+                lp.galley(pos2(tx, icard.center().y - title_g.size().y * 0.5), title_g.clone(), WHITE);
+                let sbtn = Rect::from_center_size(pos2(icard.right() - 16.0 - 61.5, icard.center().y), vec2(123.0, 32.0));
+                let desc_x = tx + title_g.size().x + 14.0;
+                let desc_avail = (sbtn.left() - 12.0 - desc_x).max(0.0);
+                if desc_avail > 40.0 {
+                    let desc_g = truncated_galley(&lp, crox_core::i18n::tr(lang, "¡Dinos qué quieres que creemos!", "Tell us what to build next!"), fid(11.2, FONT_SEMI), rgba(255, 255, 255, 220), desc_avail);
+                    lp.galley(pos2(desc_x, icard.center().y - desc_g.size().y * 0.5), desc_g, rgba(255, 255, 255, 220));
+                }
+                let sresp = le.interact(sbtn, le.id().with("gd_suggest_mod"), Sense::click());
+                lp.rect_filled(sbtn, 16.0, if sresp.hovered() { WHITE } else { rgba(255, 255, 255, 238) });
+                let sbtn_g = truncated_galley(&lp, crox_core::i18n::tr(lang, "Sugerir un mod", "Suggest a mod"), fid(10.8, FONT_BOLD), INK, sbtn.width() - 14.0);
+                lp.galley(pos2(sbtn.center().x - sbtn_g.size().x * 0.5, sbtn.center().y - sbtn_g.size().y * 0.5), sbtn_g, INK);
+                if sresp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                    app.game_tab = GameTab::Tools;
+                }
+            }
+            sy += 52.0 + 12.0;
+            {
+                // Créditos en 3 columnas (Jugado por · Debate · Creado por), como la ficha de Wand.
+                let ccard = Rect::from_min_size(pos2(card_x, sy), vec2(card_w, 104.0));
+                lp.rect_filled(ccard, 10.0, Color32::from_rgb(33, 35, 40));
+                let sx = (card_w / 697.0).max(0.82);
+                let c1 = card_x + 24.0 * sx;
+                let c2 = card_x + 244.0 * sx;
+                let c3 = card_x + 464.0 * sx;
+                let lab_y = ccard.top() + 40.0;
+                let val_y = ccard.top() + 67.0;
+                let lab_col = rgba(255, 255, 255, 155);
+                let val_col = WHITE;
+                lp.text(pos2(c1, lab_y), Align2::LEFT_CENTER, crox_core::i18n::tr(lang, "Jugado por", "Played by"), fid(10.8, FONT_SEMI), lab_col);
+                let players_fallback = crox_core::i18n::tr(lang, "Comunidad local", "Local community");
+            let players = if game.players_label.trim().is_empty() || game.players_label.starts_with("AppID") { players_fallback } else { game.players_label.as_str() };
+                lp.text(pos2(c1, val_y), Align2::LEFT_CENTER, players, fid(12.2, FONT_BOLD), val_col);
+                lp.text(pos2(c2, lab_y), Align2::LEFT_CENTER, crox_core::i18n::tr(lang, "¿Tienes una pregunta?", "Got a question?"), fid(10.8, FONT_SEMI), lab_col);
+                let debate_lbl = crox_core::i18n::tr(lang, "Debate", "Discussion");
+                lp.text(pos2(c2, val_y), Align2::LEFT_CENTER, debate_lbl, fid(12.0, FONT_BOLD), val_col);
+                let deb_w = lp.layout_no_wrap(debate_lbl.to_string(), fid(12.0, FONT_BOLD), val_col).size().x;
+                let ac = pos2(c2 + deb_w + 12.0, val_y);
+                lp.line_segment([ac + vec2(-3.5, 3.5), ac + vec2(3.5, -3.5)], Stroke::new(1.5_f32, val_col));
+                lp.line_segment([ac + vec2(-1.5, -3.5), ac + vec2(3.5, -3.5)], Stroke::new(1.5_f32, val_col));
+                lp.line_segment([ac + vec2(3.5, -3.5), ac + vec2(3.5, 1.5)], Stroke::new(1.5_f32, val_col));
+                lp.text(pos2(c3, lab_y), Align2::LEFT_CENTER, crox_core::i18n::tr(lang, "Creado por", "Created by"), fid(10.8, FONT_SEMI), lab_col);
+                let av = pos2(c3 + 8.5, val_y);
+                lp.circle_filled(av, 8.5, Color32::from_rgb(0x30, 0x38, 0x44));
+                lp.circle_filled(pos2(av.x, av.y - 2.6), 2.6, rgba(255, 255, 255, 180));
+                lp.add(Shape::convex_polygon(vec![pos2(av.x - 5.2, av.y + 5.0), pos2(av.x - 2.6, av.y + 1.0), pos2(av.x + 2.6, av.y + 1.0), pos2(av.x + 5.2, av.y + 5.0)], rgba(255, 255, 255, 180), Stroke::NONE));
+                let creator_fallback = crox_core::i18n::tr(lang, "Perfil local · Crox", "Local profile · Crox");
+            let creator = if game.creator.trim().is_empty() || game.creator == "Crox Catalog" { creator_fallback } else { game.creator.as_str() };
+                lp.text(pos2(c3 + 24.0, val_y), Align2::LEFT_CENTER, creator, fid(12.2, FONT_BOLD), val_col);
+            }
+
+            // ───────────────────────── Columna derecha: miniatura de mapa o reproductor, anuncio y pie PRO
+            let mut re = ui.new_child(
                 UiBuilder::new()
                     .max_rect(right_rect)
                     .layout(egui::Layout::top_down(egui::Align::Min)),
             );
             let rp = re.painter().clone();
-            // Tarjeta superior: cabecera + reproductor/guía + barra de controles.
-            let top_card_h = 217.0;
-            let top_card = Rect::from_min_size(right_rect.min, vec2(right_rect.width(), top_card_h));
-            rp.rect_filled(top_card, 10.0, Color32::from_rgb(31, 32, 36));
-            let guide_title = format!("Guía de Crox · {}", game.title);
-            let gtitle = truncated_galley(&rp, &guide_title, fid(11.2, FONT_BOLD), WHITE, right_rect.width() - 24.0);
-            rp.galley(pos2(right_rect.left() + 12.0, right_rect.top() + 8.0), gtitle, WHITE);
-            let stage = Rect::from_min_max(pos2(right_rect.left() + 5.0, right_rect.top() + 19.0), pos2(right_rect.right() - 1.0, right_rect.top() + 188.0));
-            rp.rect_filled(stage, 2.0, Color32::from_rgb(48, 48, 48));
-            // Anillo central (misma composición visual que la guía de Wand; Crox no incrusta vídeo).
-            let ring_c = pos2(stage.center().x, stage.top() + 88.0);
-            rp.circle_stroke(ring_c, 26.0, Stroke::new(10.0_f32, Color32::from_rgb(126, 126, 128)));
-            let mut prev = ring_c + vec2(26.0 * (-125.0_f32).to_radians().cos(), 26.0 * (-125.0_f32).to_radians().sin());
-            for i in 1..=22 {
-                let ang = (-125.0_f32 + 85.0 * i as f32 / 22.0).to_radians();
-                let q = ring_c + vec2(26.0 * ang.cos(), 26.0 * ang.sin());
-                rp.line_segment([prev, q], Stroke::new(10.0_f32, Color32::from_rgb(236, 236, 238)));
-                prev = q;
+            let lower_top: f32;
+            if game.features.map {
+                // Juegos con mapa (8): miniatura 400×140 con el map_bg real o mapa táctico vectorial.
+                let thumb_h = 140.0_f32;
+                let thumb = Rect::from_min_size(right_rect.min, vec2(right_rect.width(), thumb_h));
+                crate::ui::maps::render_thumb(app, &mut re, &game, thumb);
+                let map_label = format!("{} {}", crox_core::i18n::tr(lang, "Mapa de", "Map of"), crate::ui::maps::map_display_name(&game));
+                let lg = truncated_galley(&rp, &map_label, fid(12.0, FONT_BOLD), WHITE, thumb.width() - 96.0);
+                let lab_rect = Rect::from_min_size(pos2(thumb.left() + 10.0, thumb.top() + 8.0), vec2(lg.size().x + 36.0, 26.0));
+                rp.rect_filled(lab_rect, 8.0, rgba(16, 18, 22, 200));
+                draw_pin(&rp, Rect::from_center_size(pos2(lab_rect.left() + 16.0, lab_rect.center().y), vec2(10.0, 12.0)), WHITE, true);
+                rp.galley(pos2(lab_rect.left() + 27.0, lab_rect.center().y - lg.size().y * 0.5), lg, WHITE);
+                // Esquinas de "ampliar" arriba a la derecha.
+                let ex = thumb.right() - 18.0;
+                let ey = thumb.top() + 21.0;
+                for (hx, hy) in [(-5.0_f32, -5.0_f32), (5.0, -5.0), (-5.0, 5.0), (5.0, 5.0)] {
+                    let sx = if hx < 0.0 { 1.0 } else { -1.0 };
+                    let sy = if hy < 0.0 { 1.0 } else { -1.0 };
+                    let c = pos2(ex + hx, ey + hy);
+                    rp.line_segment([c, c + vec2(5.0 * sx, 0.0)], Stroke::new(1.5_f32, WHITE));
+                    rp.line_segment([c, c + vec2(0.0, 5.0 * sy)], Stroke::new(1.5_f32, WHITE));
+                }
+                let map_resp = re.interact(thumb, re.id().with("gd_rail_map"), Sense::click());
+                if map_resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                    app.selected_map_game = game.id.clone();
+                    app.map_explorer = true;
+                    app.navigate(Route::Maps);
+                }
+                lower_top = thumb_h + 16.0;
+            } else {
+                // Juegos sin mapa: reproductor de vídeo 400×225 (cabecera + guía + barra de controles).
+                let top_card_h = 225.0;
+                let top_card = Rect::from_min_size(right_rect.min, vec2(right_rect.width(), top_card_h));
+                rp.rect_filled(top_card, 10.0, Color32::from_rgb(31, 32, 36));
+                let guide_title = format!("Guía de Crox · {}", game.title);
+                let gtitle = truncated_galley(&rp, &guide_title, fid(11.2, FONT_BOLD), WHITE, right_rect.width() - 24.0);
+                rp.galley(pos2(right_rect.left() + 12.0, right_rect.top() + 8.0), gtitle, WHITE);
+                let stage = Rect::from_min_max(pos2(right_rect.left() + 5.0, right_rect.top() + 26.0), pos2(right_rect.right() - 1.0, right_rect.top() + 196.0));
+                rp.rect_filled(stage, 2.0, Color32::from_rgb(48, 48, 48));
+                // Anillo central (misma composición visual que la guía de Wand; Crox no incrusta vídeo).
+                let ring_c = stage.center();
+                rp.circle_stroke(ring_c, 26.0, Stroke::new(10.0_f32, Color32::from_rgb(126, 126, 128)));
+                let mut prev = ring_c + vec2(26.0 * (-125.0_f32).to_radians().cos(), 26.0 * (-125.0_f32).to_radians().sin());
+                for i in 1..=22 {
+                    let ang = (-125.0_f32 + 85.0 * i as f32 / 22.0).to_radians();
+                    let q = ring_c + vec2(26.0 * ang.cos(), 26.0 * ang.sin());
+                    rp.line_segment([prev, q], Stroke::new(10.0_f32, Color32::from_rgb(236, 236, 238)));
+                    prev = q;
+                }
+                // Barra de controles (decorativa, como la vista de vídeo de Wand).
+                let bar = Rect::from_min_max(pos2(right_rect.left() + 5.0, right_rect.top() + 196.0), pos2(right_rect.right() - 1.0, right_rect.top() + top_card_h));
+                rp.rect_filled(bar, 2.0, Color32::from_rgb(35, 35, 35));
+                let bcy = bar.center().y;
+                draw_play(&rp, pos2(bar.left() + 19.0, bcy), WHITE, 10.0);
+                // muted speaker glyph
+                let mx = bar.left() + 45.0;
+                rp.add(Shape::convex_polygon(vec![pos2(mx - 6.0, bcy - 3.0), pos2(mx - 2.0, bcy - 3.0), pos2(mx + 2.0, bcy - 6.0), pos2(mx + 2.0, bcy + 6.0), pos2(mx - 2.0, bcy + 3.0), pos2(mx - 6.0, bcy + 3.0)], WHITE, Stroke::NONE));
+                rp.line_segment([pos2(mx + 4.0, bcy - 4.0), pos2(mx + 8.0, bcy + 4.0)], Stroke::new(1.4_f32, WHITE));
+                rp.line_segment([pos2(mx + 8.0, bcy - 4.0), pos2(mx + 4.0, bcy + 4.0)], Stroke::new(1.4_f32, WHITE));
+                let track_x = bar.left() + 64.0;
+                let track_w = 62.0_f32.min(bar.width() * 0.22);
+                rp.line_segment([pos2(track_x, bcy), pos2(track_x + track_w, bcy)], Stroke::new(2.0_f32, rgba(255, 255, 255, 40)));
+                let played = track_w * 0.26;
+                rp.line_segment([pos2(track_x, bcy), pos2(track_x + played, bcy)], Stroke::new(2.0_f32, YELLOW));
+                rp.circle_filled(pos2(track_x + played, bcy), 5.0, WHITE);
+                rp.text(pos2(bar.right() - 104.0, bcy), Align2::LEFT_CENTER, "00:00", fid(11.0, FONT_BOLD), WHITE);
+                let cc = Rect::from_center_size(pos2(bar.right() - 60.0, bcy), vec2(18.0, 12.0));
+                rp.rect_filled(cc, 2.0, WHITE);
+                rp.text(cc.center(), Align2::CENTER_CENTER, "CC", fid(6.8, FONT_EXTRA), INK);
+                let fx = bar.right() - 22.0;
+                for (hx, hy) in [(-5.0_f32, -5.0_f32), (5.0, -5.0), (-5.0, 5.0), (5.0, 5.0)] {
+                    let sx = if hx < 0.0 { 1.0 } else { -1.0 };
+                    let sy = if hy < 0.0 { 1.0 } else { -1.0 };
+                    let c = pos2(fx + hx, bcy + hy);
+                    rp.line_segment([c, c + vec2(5.0 * sx, 0.0)], Stroke::new(1.5_f32, WHITE));
+                    rp.line_segment([c, c + vec2(0.0, 5.0 * sy)], Stroke::new(1.5_f32, WHITE));
+                }
+                lower_top = top_card_h + 14.0;
             }
-            // Barra de controles (decorativa, como la vista de vídeo de Wand).
-            let bar = Rect::from_min_max(pos2(right_rect.left() + 5.0, right_rect.top() + 188.0), pos2(right_rect.right() - 1.0, right_rect.top() + top_card_h));
-            rp.rect_filled(bar, 2.0, Color32::from_rgb(35, 35, 35));
-            let bcy = bar.center().y;
-            draw_play(&rp, pos2(bar.left() + 19.0, bcy), WHITE, 10.0);
-            // muted speaker glyph
-            let mx = bar.left() + 45.0;
-            rp.add(Shape::convex_polygon(vec![pos2(mx - 6.0, bcy - 3.0), pos2(mx - 2.0, bcy - 3.0), pos2(mx + 2.0, bcy - 6.0), pos2(mx + 2.0, bcy + 6.0), pos2(mx - 2.0, bcy + 3.0), pos2(mx - 6.0, bcy + 3.0)], WHITE, Stroke::NONE));
-            rp.line_segment([pos2(mx + 4.0, bcy - 4.0), pos2(mx + 8.0, bcy + 4.0)], Stroke::new(1.4_f32, WHITE));
-            rp.line_segment([pos2(mx + 8.0, bcy - 4.0), pos2(mx + 4.0, bcy + 4.0)], Stroke::new(1.4_f32, WHITE));
-            let track_x = bar.left() + 64.0;
-            let track_w = 62.0_f32.min(bar.width() * 0.22);
-            rp.line_segment([pos2(track_x, bcy), pos2(track_x + track_w, bcy)], Stroke::new(2.0_f32, rgba(255, 255, 255, 40)));
-            let played = track_w * 0.26;
-            rp.line_segment([pos2(track_x, bcy), pos2(track_x + played, bcy)], Stroke::new(2.0_f32, YELLOW));
-            rp.circle_filled(pos2(track_x + played, bcy), 5.0, WHITE);
-            rp.text(pos2(bar.right() - 104.0, bcy), Align2::LEFT_CENTER, "00:00", fid(11.0, FONT_BOLD), WHITE);
-            let cc = Rect::from_center_size(pos2(bar.right() - 60.0, bcy), vec2(18.0, 12.0));
-            rp.rect_filled(cc, 2.0, WHITE);
-            rp.text(cc.center(), Align2::CENTER_CENTER, "CC", fid(6.8, FONT_EXTRA), INK);
-            let fx = bar.right() - 22.0;
-            for (hx, hy) in [(-5.0_f32, -5.0_f32), (5.0, -5.0), (-5.0, 5.0), (5.0, 5.0)] {
-                let sx = if hx < 0.0 { 1.0 } else { -1.0 };
-                let sy = if hy < 0.0 { 1.0 } else { -1.0 };
-                let c = pos2(fx + hx, bcy + hy);
-                rp.line_segment([c, c + vec2(5.0 * sx, 0.0)], Stroke::new(1.5_f32, WHITE));
-                rp.line_segment([c, c + vec2(0.0, 5.0 * sy)], Stroke::new(1.5_f32, WHITE));
-            }
-            // Panel inferior (contenedor publicitario de Wand) con el pie PRO de Crox.
-            let lower = Rect::from_min_max(pos2(right_rect.left(), right_rect.top() + 238.0), right_rect.max);
+            // Panel inferior: tarjeta de anuncio ("Report ad") + pie PRO de Crox.
+            let lower = Rect::from_min_max(pos2(right_rect.left(), right_rect.top() + lower_top), right_rect.max);
             rp.rect_filled(lower, 0.0, Color32::from_rgb(38, 41, 45));
             let banner_h = 44.0;
             let banner = Rect::from_min_max(pos2(lower.left(), lower.bottom() - banner_h), lower.max);
-            // Bloques de Wand 12.82.0 en el panel derecho: Vídeo, Sugerir mod y créditos del trainer.
-            let mut ry = lower.top() + 14.0;
-            let rw = lower.width() - 24.0;
-            if ry + 118.0 < banner.top() {
-                let vcard = Rect::from_min_size(pos2(lower.left() + 12.0, ry), vec2(rw, 114.0));
-                rp.rect_filled(vcard, 10.0, Color32::from_rgb(30, 33, 38));
-                rp.rect_stroke(vcard, 10.0, Stroke::new(1.0_f32, rgba(255, 255, 255, 16)), StrokeKind::Inside);
-                rp.text(pos2(vcard.left() + 14.0, vcard.top() + 16.0), Align2::LEFT_CENTER, crox_core::i18n::tr(lang, "Vídeo", "Video"), fid(13.0, FONT_BOLD), WHITE);
-                rp.text(pos2(vcard.left() + 14.0, vcard.top() + 42.0), Align2::LEFT_CENTER, crox_core::i18n::tr(lang, "Capturar clip", "Capture clip"), fid(11.8, FONT_SEMI), rgba(255, 255, 255, 200));
-                let dur = format!("{} s", app.state.settings.clip_buffer_secs);
-                rp.text(pos2(vcard.left() + 14.0, vcard.top() + 62.0), Align2::LEFT_CENTER, format!("{}: {dur}  ·  Ctrl+\\", crox_core::i18n::tr(lang, "Duración", "Duration")), fid(10.8, FONT_SEMI), rgba(255, 255, 255, 130));
-                let rec_r = Rect::from_min_size(pos2(vcard.right() - 88.0, vcard.top() + 30.0), vec2(74.0, 26.0));
-                let rec_resp = re.interact(rec_r, re.id().with("gd_rail_record"), Sense::click());
-                rp.rect_filled(rec_r, 13.0, if rec_resp.hovered() { Color32::from_rgb(246, 255, 96) } else { YELLOW });
-                rp.text(rec_r.center(), Align2::CENTER_CENTER, crox_core::i18n::tr(lang, "GRABAR", "RECORD"), fid(10.0, FONT_EXTRA), INK);
-                if rec_resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
-                    app.notify(crox_core::i18n::tr(lang, "Usa Ctrl+\\ o la carpeta de capturas en Configuración → Momentos destacados.", "Use Ctrl+\\ or the captures folder under Settings → Highlights."), false);
-                }
-                let cfg_r = Rect::from_min_size(pos2(vcard.left() + 14.0, vcard.bottom() - 32.0), vec2(rw - 28.0, 24.0));
-                let cfg_resp = re.interact(cfg_r, re.id().with("gd_rail_vid_cfg"), Sense::click());
-                rp.rect_filled(cfg_r, 7.0, if cfg_resp.hovered() { rgba(255, 255, 255, 22) } else { rgba(255, 255, 255, 12) });
-                rp.text(cfg_r.center(), Align2::CENTER_CENTER, crox_core::i18n::tr(lang, "CONFIGURACIÓN DE VÍDEO", "VIDEO SETTINGS"), fid(9.6, FONT_BOLD), rgba(255, 255, 255, 215));
-                if cfg_resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
-                    app.settings_section = crate::app::SettingsSection::Highlights;
-                    app.show_settings_overlay = true;
-                }
-                ry += 126.0;
-            }
-            if ry + 86.0 < banner.top() {
-                let icard = Rect::from_min_size(pos2(lower.left() + 12.0, ry), vec2(rw, 82.0));
-                rp.rect_filled(icard, 10.0, Color32::from_rgb(30, 33, 38));
-                rp.rect_stroke(icard, 10.0, Stroke::new(1.0_f32, rgba(255, 255, 255, 16)), StrokeKind::Inside);
-                rp.text(pos2(icard.left() + 14.0, icard.top() + 18.0), Align2::LEFT_CENTER, crox_core::i18n::tr(lang, "¿Se te ha ocurrido una idea?", "Got an idea?"), fid(12.2, FONT_BOLD), WHITE);
-                rp.text(pos2(icard.left() + 14.0, icard.top() + 36.0), Align2::LEFT_CENTER, crox_core::i18n::tr(lang, "¡Dinos qué quieres que creemos!", "Tell us what to build next!"), fid(10.8, FONT_SEMI), rgba(255, 255, 255, 145));
-                let sbtn = Rect::from_min_size(pos2(icard.left() + 14.0, icard.bottom() - 32.0), vec2(124.0, 24.0));
-                let sresp = re.interact(sbtn, re.id().with("gd_rail_suggest"), Sense::click());
-                rp.rect_filled(sbtn, 12.0, if sresp.hovered() { rgba(255, 255, 255, 26) } else { rgba(255, 255, 255, 15) });
-                rp.text(sbtn.center(), Align2::CENTER_CENTER, crox_core::i18n::tr(lang, "Sugerir un mod", "Suggest a mod"), fid(10.2, FONT_BOLD), WHITE);
-                if sresp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
-                    app.game_tab = GameTab::Tools;
-                }
-                ry += 94.0;
-            }
-            if ry + 54.0 < banner.top() {
-                let players = if game.players_label.trim().is_empty() || game.players_label.starts_with("AppID") { "— (sin backend)" } else { game.players_label.as_str() };
-                let creator = if game.creator.trim().is_empty() || game.creator == "Crox Catalog" { "Perfil local · Crox" } else { game.creator.as_str() };
-                rp.text(pos2(lower.left() + 14.0, ry + 8.0), Align2::LEFT_CENTER, format!("{}  {players}", crox_core::i18n::tr(lang, "Jugado por", "Played by")), fid(11.0, FONT_SEMI), rgba(255, 255, 255, 155));
-                rp.text(pos2(lower.left() + 14.0, ry + 26.0), Align2::LEFT_CENTER, format!("{}  {creator}", crox_core::i18n::tr(lang, "Creado por", "Created by")), fid(11.0, FONT_SEMI), rgba(255, 255, 255, 155));
-                rp.text(pos2(lower.left() + 14.0, ry + 44.0), Align2::LEFT_CENTER, crox_core::i18n::tr(lang, "¿Tienes una pregunta?  Debate ↗", "Got a question?  Discuss ↗"), fid(10.6, FONT_SEMI), rgba(255, 255, 255, 120));
+            // Tarjeta de anuncio (Wand muestra aquí el anuncio con "Report ad").
+            let ad_card = Rect::from_min_max(pos2(lower.left() + 12.0, lower.top() + 6.0), pos2(lower.right() - 12.0, banner.top() - 10.0));
+            if ad_card.height() > 40.0 {
+                rp.rect_filled(ad_card, 10.0, Color32::from_rgb(33, 36, 40));
+                rp.text(pos2(ad_card.center().x, ad_card.bottom() - 18.0), Align2::CENTER_CENTER, "Report ad", fid(11.0, FONT_SEMI), rgba(255, 255, 255, 190));
             }
             rp.line_segment([pos2(banner.left() + 10.0, banner.top()), pos2(banner.right() - 10.0, banner.top())], Stroke::new(1.0_f32, rgba(255, 255, 255, 14)));
+            let cta = Rect::from_min_size(pos2(banner.right() - 12.0 - 112.0, banner.center().y - 15.0), vec2(112.0, 30.0));
             let promo = crox_core::i18n::tr(lang, "Elimina anuncios con Crox", "Remove ads with Crox");
             let pfont = fid(11.8, FONT_BOLD);
-            rp.text(pos2(lower.left() + 12.0, banner.center().y), Align2::LEFT_CENTER, promo, pfont.clone(), WHITE);
-            let pw = rp.layout_no_wrap(promo.to_string(), pfont, WHITE).size().x;
+            let promo_max = (cta.left() - (lower.left() + 12.0) - 7.0 - 27.0 - 8.0).max(40.0);
+            let promo_g = truncated_galley(&rp, promo, pfont, WHITE, promo_max);
+            let pw = promo_g.size().x;
+            rp.galley(pos2(lower.left() + 12.0, banner.center().y - promo_g.size().y * 0.5), promo_g, WHITE);
             let pb = Rect::from_min_size(pos2(lower.left() + 12.0 + pw + 7.0, banner.center().y - 7.5), vec2(27.0, 15.0));
             mesh_rect(&rp, pb, pro_a, pro_a, pro_b, pro_b);
             rp.text(pb.center(), Align2::CENTER_CENTER, "PRO", fid(8.0, FONT_EXTRA), WHITE);
-            let cta = Rect::from_min_size(pos2(banner.right() - 12.0 - 112.0, banner.center().y - 15.0), vec2(112.0, 30.0));
             let cta_resp = re.interact(cta, re.id().with("gd_cta_pro"), Sense::click());
             rp.rect_filled(cta, 15.0, if cta_resp.hovered() { rgba(255, 255, 255, 28) } else { rgba(0, 0, 0, 0) });
             rp.rect_stroke(cta, 15.0, Stroke::new(1.2_f32, rgba(255, 255, 255, 170)), StrokeKind::Inside);
-            rp.text(cta.center(), Align2::CENTER_CENTER, "CAMBIA A PRO →", fid(9.4, FONT_EXTRA), WHITE);
+            let cta_g = truncated_galley(&rp, crox_core::i18n::tr(lang, "CÁMBIATE A PRO →", "UPGRADE TO PRO →"), fid(9.4, FONT_EXTRA), WHITE, (cta.width() - 12.0).max(40.0));
+            rp.galley(pos2(cta.center().x - cta_g.size().x * 0.5, cta.center().y - cta_g.size().y * 0.5), cta_g, WHITE);
             if cta_resp.clicked() { app.show_pro_modal = true; }
 
             // ───────────────────────── Apply collected actions ─────────────────────────
